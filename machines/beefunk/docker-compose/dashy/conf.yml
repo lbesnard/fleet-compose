@@ -138,6 +138,12 @@ sections:
         url: http://komga.funkybeefunk.duckdns.org
         tags: [media]
 
+      - title: BDNex
+        description: Comics library manager (Bédéthèque)
+        icon: https://raw.githubusercontent.com/lbesnard/bdnex/main/docs/_static/bdnex-logo.png
+        url: http://bdnex.funkybeefunk.duckdns.org
+        tags: [media]
+
       - title: Calibre Web
         description: Ebooks download
         icon: https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/calibre-web.png
