@@ -988,6 +988,37 @@ services:
       - "traefik.http.services.komga.loadbalancer.server.port=25600"
       - "com.centurylinklabs.watchtower.enable=true"
 
+  bdnex:
+    build: https://github.com/lbesnard/bdnex.git#main
+    pull_policy: build
+    image: bdnex:local
+    # image: ghcr.io/lbesnard/bdnex:${BDNEX_VERSION:-latest}   # BDNEX_VERSION=0.13.0 pins a release; `docker compose pull` updates
+    restart: unless-stopped
+    container_name: bdnex
+    user: "${PUID:-1000}:${PGID:-1000}"          # the owner of the files it writes: `id -u` and `id -g`
+    # ports:
+      # - "${BDNEX_PORT:-8765}:8765"
+    environment:
+      BDNEX_USER: "${BDNEX_USER}"
+      BDNEX_PASSWORD: "${BDNEX_PASSWORD}"
+    volumes:
+      - "${COMICS_DIR}:/comics"
+      - "${CONFIG_DIR:-./config}:/config"        # bdnex.yaml
+      - "${DATA_DIR}:/data"              # the library (SQLite)
+      - "${COVERS_DIR}:/covers"        # downloaded covers
+      # - "${INBOX_DIR}:/inbox"                  # a folder of new downloads: add it to `import.sources` as /inbox
+    networks:
+      - proxy
+    dns:
+      - $SERVER_LAN_IP
+      - 8.8.8.8
+    labels:
+      - traefik.enable=true
+      # - traefik.http.routers.bdnex.rule=Host(`bdnex.example.org`)
+      - traefik.http.routers.bdnex.entrypoints=websecure
+      - traefik.http.routers.bdnex.tls=true
+      - traefik.http.services.bdnex.loadbalancer.server.port=8765
+
   rsync-server:
     image: lscr.io/linuxserver/openssh-server:latest
     container_name: rsync-server

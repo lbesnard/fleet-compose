@@ -3,6 +3,7 @@
 *.retry
 # BEGIN MANAGED BY playbooks/encrypt.yml
 /machines/beefunk/docker-compose/.env
+/machines/beefunk/docker-compose/bdnex/bdnex.yaml
 /machines/beefunk/docker-compose/traefik/acme/acme.json
 /machines/beefunk/docker-compose/traefik/certs/beefunk.key
 /machines/beefunk/docker-compose/mpd-dynamic/config/mpd_dynamicrc
