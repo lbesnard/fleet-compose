@@ -2,7 +2,13 @@ version: "3.9"
 
 services:
   mpd-dynamic:
-    build: .
+    # Rebuild on every `docker compose up`, without layer cache, so the pip step
+    # re-clones lbesnard/mpd-dynamic@main and always gets the latest code.
+    build:
+      context: .
+      no_cache: true
+      pull: true
+    pull_policy: build
     container_name: mpd-dynamic
     restart: unless-stopped
     dns:
