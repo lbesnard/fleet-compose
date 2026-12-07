@@ -183,38 +183,38 @@ services:
       traefik.http.services.wg-easy.loadbalancer.server.port: '51821'
 
 
-  wireguard2:
-    image: linuxserver/wireguard
-    container_name: wireguard2
-    cap_add:
-      - NET_ADMIN
-      - SYS_MODULE
-    environment:
-      - PUID=$PUID_USER
-      - PGID=$PGID_USER
-      - TZ=$TZ
-      # - SERVERURL=${DUCKDNS_DOMAIN}.duckdns.org
-      - SERVERURL=${GLDDNS_URL}
-      - SERVERPORT=51820 #optional
-      - PEERS=$WG2_PEERS #optional
-      # - PEERDNS=$PIHOLE_DOCKER_SUB_IP_DNS #using pihole docker, default port is 53, which is dsn by default # docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' pihole
-      - PEERDNS=$SERVER_LAN_IP
-      - INTERNAL_SUBNET=10.13.13.0 #optional
-    volumes:
-      - $DOCKER_CONFIG_PATH/wireguard2/config:/config
-      - /lib/modules:/lib/modules
-      - /usr/src/:/usr/src
-    depends_on:
-      - pihole
-    ports:
-      - 51820:51820/udp
-    networks:
-      - frontend
-      - proxy
-    #sysctls:
-    #- net.ipv4.conf.all.src_valid_mark=1
-    restart: always
-
+  # wireguard2:
+  #   image: linuxserver/wireguard
+  #   container_name: wireguard2
+  #   cap_add:
+  #     - NET_ADMIN
+  #     - SYS_MODULE
+  #   environment:
+  #     - PUID=$PUID_USER
+  #     - PGID=$PGID_USER
+  #     - TZ=$TZ
+  #     # - SERVERURL=${DUCKDNS_DOMAIN}.duckdns.org
+  #     - SERVERURL=${GLDDNS_URL}
+  #     - SERVERPORT=51820 #optional
+  #     - PEERS=$WG2_PEERS #optional
+  #     # - PEERDNS=$PIHOLE_DOCKER_SUB_IP_DNS #using pihole docker, default port is 53, which is dsn by default # docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' pihole
+  #     - PEERDNS=$SERVER_LAN_IP
+  #     - INTERNAL_SUBNET=10.13.13.0 #optional
+  #   volumes:
+  #     - $DOCKER_CONFIG_PATH/wireguard2/config:/config
+  #     - /lib/modules:/lib/modules
+  #     - /usr/src/:/usr/src
+  #   depends_on:
+  #     - pihole
+  #   ports:
+  #     - 51820:51820/udp
+  #   networks:
+  #     - frontend
+  #     - proxy
+  #   #sysctls:
+  #   #- net.ipv4.conf.all.src_valid_mark=1
+  #   restart: always
+  #
   # homer:
   #   image: b4bz/homer:latest
   #   container_name: homer
@@ -992,6 +992,9 @@ services:
     build: https://github.com/lbesnard/bdnex.git#main
     pull_policy: build
     image: bdnex:local
+    cpus: 2
+    mem_limit: 3g          # bdnex is at 3.1 GB now; 3g stops it taking the host down while we find the leak. Lower it to 2g once fixed
+    memswap_limit: 3g      # same value: stops the container from using swap, which was already full on your host
     # image: ghcr.io/lbesnard/bdnex:${BDNEX_VERSION:-latest}   # BDNEX_VERSION=0.13.0 pins a release; `docker compose pull` updates
     restart: unless-stopped
     container_name: bdnex
@@ -999,12 +1002,15 @@ services:
     # ports:
       # - "${BDNEX_PORT:-8765}:8765"
     environment:
+      MALLOC_ARENA_MAX: "2"
+      # BDNEX_TRACE_MEMORY: "1"
       BDNEX_USER: "${BDNEX_USER}"
       BDNEX_PASSWORD: "${BDNEX_PASSWORD}"
     volumes:
       - "${COMICS_DIR}:/comics"
       - "${CONFIG_DIR:-./config}:/config"        # bdnex.yaml
       - "${DATA_DIR}:/data"              # the library (SQLite)
+      - "/media/lbesnard/beefunk_12tb_a/comics_import:/inbox"
       - "${COVERS_DIR}:/covers"        # downloaded covers
       # - "${INBOX_DIR}:/inbox"                  # a folder of new downloads: add it to `import.sources` as /inbox
     networks:
@@ -1536,6 +1542,7 @@ services:
     - VPN_PORT_FORWARDING_PROVIDER="private internet access"
     - VPN_SERVICE_PROVIDER=pia
     - VPN_TYPE=openvpn
+    - OPENVPN_PROTOCOL=udp
     # OpenVPN:
     - OPENVPN_USER=$PIA_USERNAME
     - OPENVPN_PASSWORD=$PIA_PASSWORD
@@ -1544,7 +1551,7 @@ services:
     # - SERVER_REGIONS=India # https://github.com/Lars-/PIA-servers/tree/master/regions
     # - SERVER_REGIONS=Netherlands # https://github.com/Lars-/PIA-servers/tree/master/regions
     - SERVER_REGIONS=Netherlands,Germany,Switzerland
-    - VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh -c "/gluetun/set-transmission-port.sh {{PORT}}"
+    # - VPN_PORT_FORWARDING_UP_COMMAND=/bin/sh -c "/gluetun/set-transmission-port.sh {{PORT}}"
     # Timezone for accurate log times
     - TZ=$TZ
     # Server list updater
@@ -1562,6 +1569,8 @@ services:
  
 
   transmission:
+    mem_limit: 2g
+    memswap_limit: 2g
     image: lscr.io/linuxserver/transmission:latest
     container_name: transmission
     network_mode: service:gluetun
