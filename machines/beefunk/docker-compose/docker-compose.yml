@@ -1568,6 +1568,11 @@ services:
     - 51413:51413
     - 29051:29051
     - 51414:51413/udp
+    - 4711:4711
+    - 4712:4712
+    - 4662:4662
+    - 4665:4665/udp
+    - 4672:4672/udp
     volumes:
     - $DOCKER_CONFIG_PATH/gluetun:/gluetun
     environment:
@@ -1599,8 +1604,14 @@ services:
       traefik.http.routers.gluetun.rule: Host(`transmission.${SERVER_DOMAIN}.lan`) || Host(`transmission.${SERVER_DOMAIN}.home`) || Host(`transmission.${SERVER_DOMAIN}.local`) || Host(`transmission.${DUCKDNS_DOMAIN}.duckdns.org`)
       traefik.http.routers.gluetun.entrypoints: websecure
       traefik.http.routers.gluetun.tls: 'true'
+      traefik.http.routers.gluetun.service: gluetun
       traefik.http.services.gluetun.loadbalancer.server.port: '9091'
- 
+      traefik.http.routers.amule.rule: Host(`amule.${SERVER_DOMAIN}.lan`) || Host(`amule.${SERVER_DOMAIN}.home`) || Host(`amule.${SERVER_DOMAIN}.local`) || Host(`amule.${DUCKDNS_DOMAIN}.duckdns.org`)
+      traefik.http.routers.amule.entrypoints: websecure
+      traefik.http.routers.amule.tls: 'true'
+      traefik.http.routers.amule.service: amule
+      traefik.http.services.amule.loadbalancer.server.port: '4711'
+
 
   transmission:
     mem_limit: 2g
@@ -1633,6 +1644,30 @@ services:
     - $TORRENT_PATH/data:/data
     - $TORRENT_PATH/config:/config
     - $TORRENT_PATH/watch:/watch
+    restart: unless-stopped
+
+
+  amule:
+    image: ngosang/amule
+    container_name: amule
+    network_mode: service:gluetun
+    depends_on:
+      gluetun:
+        condition: service_healthy
+    environment:
+      - PUID=1000
+      - PGID=1000
+      - TZ=$TZ
+      - GUI_PWD=$AMULE_GUI_PWD   # optional, only for amulegui/amulecmd
+      - WEBUI_PWD=$AMULE_WEBUI_PWD  
+      - MOD_AUTO_RESTART_ENABLED=true
+      - MOD_AUTO_RESTART_CRON=0 6 * * *
+      - MOD_AUTO_SHARE_ENABLED=false
+      # - MOD_AUTO_SHARE_DIRECTORIES=/downloads/incoming;/my_movies
+    # ports are taken over by gluetun
+    volumes:
+      - $DOCKER_CONFIG_PATH/amule/.aMule:/home/amule/.aMule
+      - $TORRENT_PATH:/downloads
     restart: unless-stopped
 
 

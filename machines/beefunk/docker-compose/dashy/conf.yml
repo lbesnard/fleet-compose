@@ -98,6 +98,12 @@ sections:
         url: https://hedgedoc.funkybrownfunk.duckdns.org/s/BW3Tx522S
         tags: [docs]
 
+      - title: FretShelf
+        description: Guitar lessons library
+        icon: https://fretshelf.funkybeefunk.duckdns.org/icons/Icon-192.png
+        url: https://fretshelf.funkybeefunk.duckdns.org/
+        tags: [app]
+
   - name: Media Streaming
     icon: fas fa-film
     items:
