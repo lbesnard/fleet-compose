@@ -992,9 +992,9 @@ services:
     build: https://github.com/lbesnard/bdnex.git#main
     pull_policy: build
     image: bdnex:local
-    cpus: 2
-    mem_limit: 3g          # bdnex is at 3.1 GB now; 3g stops it taking the host down while we find the leak. Lower it to 2g once fixed
-    memswap_limit: 3g      # same value: stops the container from using swap, which was already full on your host
+    cpus: 3
+    mem_limit: 5g          # bdnex is at 3.1 GB now; 3g stops it taking the host down while we find the leak. Lower it to 2g once fixed
+    memswap_limit: 5g      # same value: stops the container from using swap, which was already full on your host
     # image: ghcr.io/lbesnard/bdnex:${BDNEX_VERSION:-latest}   # BDNEX_VERSION=0.13.0 pins a release; `docker compose pull` updates
     restart: unless-stopped
     container_name: bdnex
@@ -1024,6 +1024,40 @@ services:
       - traefik.http.routers.bdnex.entrypoints=websecure
       - traefik.http.routers.bdnex.tls=true
       - traefik.http.services.bdnex.loadbalancer.server.port=8765
+
+  fretshelf:
+    # build: https://github.com/lbesnard/fretshelf.git#main
+    # pull_policy: build
+    # image: fretshelf:local
+    image: ghcr.io/lbesnard/fretshelf:latest
+    # build: .          # use this instead to build from source
+    container_name: fretshelf
+    restart: unless-stopped
+    user: "1000:1000"
+    # ports:
+      # - "8085:8085"
+    networks:
+      - proxy
+    volumes:
+      # Your lesson files. Mounted read-only: FretShelf never changes them.
+      - $MUSIC_SHEETS_PATH/guitar/:/library:ro
+      # Accounts, favourites, progress, chapters. Back this up.
+      - ./fretshelf_data:/data
+      # Converted videos. Can grow large; safe to delete.
+      - ./fretshelf_cache:/cache
+    environment:
+      # Creates the first admin account. Ignored once any account exists.
+      FRETSHELF_ADMIN_USER: $FRETSHELF_USERNAME
+      FRETSHELF_ADMIN_PASSWORD: $FRETSHELF_PASSWORD
+      # Uncomment when behind Traefik (or another reverse proxy).
+      FRETSHELF_BEHIND_PROXY: "1"
+    # Traefik example. Adjust the host, entrypoint, resolver and network, then
+    # remove "ports:" above if you only want https access.
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.fretshelf.entrypoints=websecure
+      - traefik.http.routers.fretshelf.tls=true
+      - traefik.http.services.fretshelf.loadbalancer.server.port=8085
 
   rsync-server:
     image: lscr.io/linuxserver/openssh-server:latest
@@ -1636,14 +1670,17 @@ services:
     image: ghcr.io/flaresolverr/flaresolverr:latest
     container_name: flaresolverr
     environment:
-      - LOG_LEVEL=${LOG_LEVEL:-info}
-      - LOG_HTML=${LOG_HTML:-false}
+      # - LOG_LEVEL=${LOG_LEVEL:-info}
+      # - LOG_HTML=${LOG_HTML:-false}
       - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
       - PUID=$PUID_USER
       - PGID=$PGID_USER
       - TZ=$TZ
       - WATCHTOWER_CLEANUP=true
+      - LOG_LEVEL=debug 
+      - LOG_HTML=true
     dns:
+      - $PIHOLE_DOCKER_SUB_IP_DNS
       - 1.1.1.1
       - 8.8.8.8
     shm_size: "2gb" # Recommended for Chromium stability in Docker
@@ -1662,6 +1699,58 @@ services:
       - "traefik.http.routers.flaresolverr.tls=true"
       - "traefik.http.services.flaresolverr.loadbalancer.server.port=8191"
       - "com.centurylinklabs.watchtower.enable=true"
+
+    # Second VPN tunnel, exiting in France, used only by flaresolverr-fr
+  # (bedetheque.com blocks the home IP).
+  gluetun-fr:
+    image: qmcgaw/gluetun
+    container_name: gluetun-fr
+    cap_add:
+      - NET_ADMIN
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    networks:
+      proxy:
+        aliases:
+          - flaresolverr-fr # other containers use http://flaresolverr-fr:8191
+    volumes:
+      - $DOCKER_CONFIG_PATH/gluetun-fr:/gluetun
+    environment:
+      - VPN_SERVICE_PROVIDER=pia
+      - VPN_TYPE=openvpn
+      - OPENVPN_USER=$PIA_USERNAME
+      - OPENVPN_PASSWORD=$PIA_PASSWORD
+      - SERVER_REGIONS=France
+      - TZ=$TZ
+      - UPDATER_PERIOD=24h
+    restart: unless-stopped
+    # Traefik labels live here: flaresolverr-fr has no network of its own
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.flaresolverr-fr.rule=Host(`flaresolverr-fr.${SERVER_DOMAIN}.lan`) || Host(`flaresolverr-fr.${SERVER_DOMAIN}.home`) || Host(`flaresolverr-fr.${SERVER_DOMAIN}.local`) || Host(`flaresolverr-fr.${DUCKDNS_DOMAIN}.duckdns.org`)"
+      - "traefik.http.routers.flaresolverr-fr.entrypoints=websecure"
+      - "traefik.http.routers.flaresolverr-fr.tls=true"
+      - "traefik.http.services.flaresolverr-fr.loadbalancer.server.port=8191"
+      - "com.centurylinklabs.watchtower.enable=true"
+
+  flaresolverr-fr:
+    image: ghcr.io/flaresolverr/flaresolverr:latest
+    container_name: flaresolverr-fr
+    network_mode: service:gluetun-fr
+    depends_on:
+      gluetun-fr:
+        condition: service_healthy
+    environment:
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - LOG_HTML=${LOG_HTML:-false}
+      - CAPTCHA_SOLVER=${CAPTCHA_SOLVER:-none}
+      - LANG=fr_FR
+      - TZ=Europe/Paris # match the exit country
+    shm_size: "2gb"
+    restart: unless-stopped
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
   # netdata:
   #   image: netdata/netdata
   #   container_name: netdata
