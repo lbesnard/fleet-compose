@@ -449,6 +449,32 @@ services:
       - "traefik.http.routers.firefox.tls=true"
       - "traefik.http.services.firefox.loadbalancer.server.port=3000"
 
+  telegram:
+    image: lscr.io/linuxserver/telegram:latest
+    container_name: telegram
+    security_opt:
+      - seccomp:unconfined #optional
+    environment:
+      - PUID=${PUID_USER}
+      - PGID=${PGID_USER}
+      - TZ=$TZ
+    volumes:
+      - $DOCKER_CONFIG_PATH/telegram:/config
+      # Telegram Desktop's default download folder
+      - "$TELEGRAM_DOWNLOAD_PATH:/config/Downloads/Telegram Desktop"
+    # ports:
+    #   - 3010:3000
+    #   - 3011:3001
+    shm_size: "1gb"
+    restart: unless-stopped
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.telegram.entrypoints=websecure"
+      - "traefik.http.routers.telegram.tls=true"
+      - "traefik.http.services.telegram.loadbalancer.server.port=3000"
+
   ###################
   mariadb:
     image: lscr.io/linuxserver/mariadb
