@@ -1498,6 +1498,9 @@ services:
       - $PICTURES_PATH/Pictures:/Pictures
       - $PICTURES_PATH/Export:/Export
       - $PICTURES_PATH/darktable_docker_config:/config
+      # custom init: fetches darktable-store styles into /config/darktable-styles-import
+      - ./darktable/custom-cont-init.d:/custom-cont-init.d:ro
+      - ./darktable/store:/opt/darktable-store:ro
     shm_size: "6gb"
     dns:
       - $SERVER_LAN_IP
