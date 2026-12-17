@@ -1754,7 +1754,7 @@ services:
 
   # Keeps immich-cache filled with every video (new uploads included), so
   # playback never waits on evryfunk's slow link. Needs IMMICH_WARM_API_KEY in
-  # .env (Immich API key with asset.read). Re-runs only cost bandwidth for new
+  # .env (Immich API key with asset.read + asset.view). Re-runs only cost bandwidth for new
   # videos. Logs: docker compose logs -f immich-cache-warm
   immich-cache-warm:
     container_name: immich-cache-warm
