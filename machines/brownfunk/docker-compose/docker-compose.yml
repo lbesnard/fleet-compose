@@ -7,7 +7,63 @@ networks:
       config:
         - subnet: $DOCKER_SUBNET_1
 
+# Common definition of the per-disk mount checkers (mount-check-*).
+x-mount-check: &mount-check
+  image: busybox:latest
+  volumes:
+    - /proc:/host-proc:ro
+  command: ["sh", "-c", "while true; do sleep 30; done"]
+  healthcheck: &mount-check-health
+    interval: 5s
+    timeout: 2s
+    retries: 3
+    start_period: 2s
+
+# Common settings for every bind mount from a data disk.
+# create_host_path: false = the container won't start if the folder is missing (disk not mounted).
+# For a new HDD mount, use it like this and add the disk's mount-check-* to the container's depends_on:
+#   - <<: *hdd
+#     source: $SOME_PATH
+#     target: /somewhere
+#     read_only: true   # optional
+x-hdd: &hdd
+  type: bind
+  bind:
+    create_host_path: false
+
 services:
+  # One checker per data disk: healthy only while that disk is really mounted.
+  # A container using a disk must list its checker under depends_on (condition: service_healthy).
+  mount-check-10tb-1:
+    <<: *mount-check
+    container_name: mount-check-10tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/bfunk_10tb_1 ' /host-proc/1/mountinfo"]
+  mount-check-10tb-2:
+    <<: *mount-check
+    container_name: mount-check-10tb-2
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/bfunk_10tb_2 ' /host-proc/1/mountinfo"]
+  mount-check-10tb-4:
+    <<: *mount-check
+    container_name: mount-check-10tb-4
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/bfunk_10tb_4 ' /host-proc/1/mountinfo"]
+  mount-check-12tb-1:
+    <<: *mount-check
+    container_name: mount-check-12tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/bfunk_12tb_1 ' /host-proc/1/mountinfo"]
+  mount-check-4tb-1:
+    <<: *mount-check
+    container_name: mount-check-4tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/bfunk_4tb_1 ' /host-proc/1/mountinfo"]
   traefik:
     image: traefik:v3.6
     container_name: traefik
@@ -220,6 +276,11 @@ services:
       com.centurylinklabs.watchtower.enable: true
 
   unmanic:
+    depends_on:
+      mount-check-10tb-1:
+        condition: service_healthy
+      mount-check-10tb-4:
+        condition: service_healthy
     container_name: unmanic
     image: josh5/unmanic:latest
     ports:
@@ -229,8 +290,12 @@ services:
       - PGID=$PGID_USER
     volumes:
       - $DOCKER_CONFIG_PATH/unmanic:/config
-      - $MOVIES_FR_PATH:/library_french
-      - /media/lbesnard/bfunk_10tb_1/tmp:/tmp/unmanic
+      - <<: *hdd
+        source: "$MOVIES_FR_PATH"
+        target: "/library_french"
+      - <<: *hdd
+        source: "/media/lbesnard/bfunk_10tb_1/tmp"
+        target: "/tmp/unmanic"
     labels:
       traefik.enable: "true"
       traefik.http.routers.unmanic.entrypoints: websecure
@@ -240,6 +305,11 @@ services:
       proxy: null
 
   jellyfin:
+    depends_on:
+      mount-check-10tb-2:
+        condition: service_healthy
+      mount-check-10tb-4:
+        condition: service_healthy
     image: linuxserver/jellyfin
     container_name: jellyfin
     environment:
@@ -250,14 +320,37 @@ services:
       - DOCKER_MODS=linuxserver/mods:jellyfin-opencl-intel
       - WATCHTOWER_CLEANUP=true
     volumes:
-      - $JELLYFIN_DATA_PATH/:/config
-      - ${TV_SHOWS_PATH}:/data/tvshows:ro
-      - $TV_SHOWS_PATH/tubesync-downloads/video:/data/youtube:ro
-      - $MOVIES_PATH:/data/movies:ro
-      - $MOVIES_FR_PATH:/data/movies_french:ro
-      - $MOVIES_SPORT_PATH:/data/movies_adventure_sports:ro
-      - $YOGA_GLO_PATH:/data/yoga_glo:ro
-      - $GUITAR_VIDEOS_PATH:/data/guitar:ro
+      - <<: *hdd
+        source: "$JELLYFIN_DATA_PATH/"
+        target: "/config"
+      - <<: *hdd
+        source: "${TV_SHOWS_PATH}"
+        target: "/data/tvshows"
+        read_only: true
+      - <<: *hdd
+        source: "$TV_SHOWS_PATH/tubesync-downloads/video"
+        target: "/data/youtube"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_PATH"
+        target: "/data/movies"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_FR_PATH"
+        target: "/data/movies_french"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_SPORT_PATH"
+        target: "/data/movies_adventure_sports"
+        read_only: true
+      - <<: *hdd
+        source: "$YOGA_GLO_PATH"
+        target: "/data/yoga_glo"
+        read_only: true
+      - <<: *hdd
+        source: "$GUITAR_VIDEOS_PATH"
+        target: "/data/guitar"
+        read_only: true
     ports:
       - 8096:8096
       - 7359:7359/udp
@@ -275,6 +368,9 @@ services:
       - frontend
 
   navidrome:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
     container_name: navidrome
     image: deluan/navidrome
     user: $PUID_USER:$PGID_USER
@@ -301,7 +397,10 @@ services:
     volumes:
       # - $DOCKER_CONFIG_PATH/navidrome:/data
       - $DOCKER_CONFIG_2_PATH/navidrome:/data
-      - $MUSIC_PATH:/music:ro
+      - <<: *hdd
+        source: "$MUSIC_PATH"
+        target: "/music"
+        read_only: true
     dns:
       - $PIHOLE_DOCKER_SUB_IP_DNS
     networks:
@@ -315,6 +414,11 @@ services:
       traefik.http.services.navidrome.loadbalancer.server.port: "4533"
 
   calibre:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
+      mount-check-4tb-1:
+        condition: service_healthy
     image: linuxserver/calibre
     environment:
       - PUID=$PUID_USER
@@ -322,9 +426,15 @@ services:
       - TZ=${TZ}
       - WATCHTOWER_CLEANUP=true
     volumes:
-      - $EBOOKS_PATH:/config
-      - $SHARE_PATH:/share
-      - $TORRENT_PATH:/torrent
+      - <<: *hdd
+        source: "$EBOOKS_PATH"
+        target: "/config"
+      - <<: *hdd
+        source: "$SHARE_PATH"
+        target: "/share"
+      - <<: *hdd
+        source: "$TORRENT_PATH"
+        target: "/torrent"
       - $DOCKER_CONFIG_PATH/firefox/Downloads:/firefox
     ports:
       - 7080:8080
@@ -343,6 +453,9 @@ services:
       proxy: null
 
   calibre-web:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
     container_name: calibre-web
     image: linuxserver/calibre-web
     environment:
@@ -353,7 +466,10 @@ services:
       - WATCHTOWER_CLEANUP=true
     volumes:
       - $DOCKER_CONFIG_PATH/calibre-web:/config
-      - $EBOOKS_PATH:/books:ro
+      - <<: *hdd
+        source: "$EBOOKS_PATH"
+        target: "/books"
+        read_only: true
     ports:
       - 8083:8083
     restart: unless-stopped
@@ -367,6 +483,9 @@ services:
       proxy: null
 
   cwa:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
     image: crocodilestick/calibre-web-automated:latest
     container_name: cwa
     environment:
@@ -378,7 +497,9 @@ services:
       - $DOCKER_CONFIG_PATH/cwa/config:/config
       - $DOCKER_CONFIG_PATH/cwa/ingest:/cwa-book-ingest
       # existing calibre library (same folder calibre mounts as /config). CWA writes to metadata.db
-      - $EBOOKS_PATH:/calibre-library
+      - <<: *hdd
+        source: "$EBOOKS_PATH"
+        target: "/calibre-library"
     ports:
       - 8085:8083 # 8083 is taken by calibre-web
     restart: unless-stopped
@@ -552,7 +673,9 @@ services:
       traefik.http.services.nextcloud.loadbalancer.server.scheme: https
     volumes:
       - $DOCKER_CONFIG_PATH/nextcloud:/config
-      - $NEXTCLOUD_DATA_PATH:/data
+      - <<: *hdd
+        source: "$NEXTCLOUD_DATA_PATH"
+        target: "/data"
     ports:
       - 9393:443
     dns:
@@ -561,9 +684,14 @@ services:
       frontend: null
       proxy: null
     depends_on:
-      - pihole
-      - mariadb
-      - redis
+      mount-check-12tb-1:
+        condition: service_healthy
+      pihole:
+        condition: service_started
+      mariadb:
+        condition: service_started
+      redis:
+        condition: service_started
     healthcheck:
       test: curl --insecure --fail "https://brownfunk.lan:9393/login" || exit 1
       interval: 2m
@@ -610,9 +738,15 @@ services:
       - WATCHTOWER_CLEANUP=true
     volumes:
       - $DOCKER_CONFIG_PATH/radarr:/config
-      - $MOVIES_ENG_PATH:/movies
-      - $TORRENT_PATH/downloads/movies:/downloads/movies
-      - $TORRENT_PATH/data/movies:/data/completed
+      - <<: *hdd
+        source: "$MOVIES_ENG_PATH"
+        target: "/movies"
+      - <<: *hdd
+        source: "$TORRENT_PATH/downloads/movies"
+        target: "/downloads/movies"
+      - <<: *hdd
+        source: "$TORRENT_PATH/data/movies"
+        target: "/data/completed"
     ports:
       - 7878:7878
     dns:
@@ -621,7 +755,12 @@ services:
       frontend: null
       proxy: null
     depends_on:
-      - pihole
+      mount-check-10tb-4:
+        condition: service_healthy
+      mount-check-4tb-1:
+        condition: service_healthy
+      pihole:
+        condition: service_started
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: true
@@ -641,8 +780,12 @@ services:
       - WATCHTOWER_CLEANUP=true
     volumes:
       - $DOCKER_CONFIG_PATH/radarr_fr:/config
-      - $MOVIES_FR_PATH:/movies
-      - $TORRENT_PATH/data/movies_fr:/data/completed
+      - <<: *hdd
+        source: "$MOVIES_FR_PATH"
+        target: "/movies"
+      - <<: *hdd
+        source: "$TORRENT_PATH/data/movies_fr"
+        target: "/data/completed"
     ports:
       - 7879:7878
     dns:
@@ -651,7 +794,12 @@ services:
       frontend: null
       proxy: null
     depends_on:
-      - pihole
+      mount-check-10tb-4:
+        condition: service_healthy
+      mount-check-4tb-1:
+        condition: service_healthy
+      pihole:
+        condition: service_started
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: true
@@ -670,14 +818,23 @@ services:
       PGID: 1000
     volumes:
       - $DOCKER_CONFIG_PATH/decluttarr/:/app/config/
-      - ${TV_SHOWS_PATH}:/tv
-      - $MOVIES_ENG_PATH:/movies
+      - <<: *hdd
+        source: "${TV_SHOWS_PATH}"
+        target: "/tv"
+      - <<: *hdd
+        source: "$MOVIES_ENG_PATH"
+        target: "/movies"
     dns:
       - $PIHOLE_DOCKER_SUB_IP_DNS
     networks:
       - frontend
     depends_on:
-      - pihole
+      mount-check-10tb-2:
+        condition: service_healthy
+      mount-check-10tb-4:
+        condition: service_healthy
+      pihole:
+        condition: service_started
 
   sonarr:
     image: linuxserver/sonarr:4.0.14
@@ -690,8 +847,12 @@ services:
       - WATCHTOWER_CLEANUP=true
     volumes:
       - $DOCKER_CONFIG_PATH/sonarr:/config
-      - ${TV_SHOWS_PATH}:/tv
-      - $TORRENT_PATH/data/shows:/data/completed
+      - <<: *hdd
+        source: "${TV_SHOWS_PATH}"
+        target: "/tv"
+      - <<: *hdd
+        source: "$TORRENT_PATH/data/shows"
+        target: "/data/completed"
     ports:
       - 8989:8989
     dns:
@@ -700,7 +861,12 @@ services:
       frontend: null
       proxy: null
     depends_on:
-      - pihole
+      mount-check-10tb-2:
+        condition: service_healthy
+      mount-check-4tb-1:
+        condition: service_healthy
+      pihole:
+        condition: service_started
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: true
@@ -720,7 +886,9 @@ services:
       - WATCHTOWER_CLEANUP=true
     volumes:
       - $DOCKER_CONFIG_PATH/jackett:/config
-      - $TORRENT_PATH:/downloads
+      - <<: *hdd
+        source: "$TORRENT_PATH"
+        target: "/downloads"
     ports:
       - 9117:9117
     dns:
@@ -729,8 +897,12 @@ services:
       frontend: null
       proxy: null
     depends_on:
-      - pihole
-      - flaresolverr
+      mount-check-4tb-1:
+        condition: service_healthy
+      pihole:
+        condition: service_started
+      flaresolverr:
+        condition: service_started
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: true
@@ -909,6 +1081,8 @@ services:
     container_name: transmission
     network_mode: service:gluetun
     depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
       gluetun:
         condition: service_healthy
     environment:
@@ -929,10 +1103,18 @@ services:
     # - 29051:29051
     # - 51413:51413/udp
     volumes:
-      - $TORRENT_PATH/downloads:/downloads
-      - $TORRENT_PATH/data:/data
-      - $TORRENT_PATH/config:/config
-      - $TORRENT_PATH/watch:/watch
+      - <<: *hdd
+        source: "$TORRENT_PATH/downloads"
+        target: "/downloads"
+      - <<: *hdd
+        source: "$TORRENT_PATH/data"
+        target: "/data"
+      - <<: *hdd
+        source: "$TORRENT_PATH/config"
+        target: "/config"
+      - <<: *hdd
+        source: "$TORRENT_PATH/watch"
+        target: "/watch"
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: false
@@ -1137,10 +1319,19 @@ services:
       - UMASK_SET=022
     volumes:
       - $DOCKER_CONFIG_PATH/bazarr:/config
-      - $MOVIES_ENG_PATH:/movies
-      - $TV_SHOWS_PATH:/tv
+      - <<: *hdd
+        source: "$MOVIES_ENG_PATH"
+        target: "/movies"
+      - <<: *hdd
+        source: "$TV_SHOWS_PATH"
+        target: "/tv"
     depends_on:
-      - pihole
+      mount-check-10tb-2:
+        condition: service_healthy
+      mount-check-10tb-4:
+        condition: service_healthy
+      pihole:
+        condition: service_started
     ports:
       - 6768:6767
     labels:
@@ -1157,19 +1348,22 @@ services:
     restart: unless-stopped
 
   komga:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
     container_name: komga
     image: gotson/komga
     volumes:
       - type: bind
         source: $DOCKER_CONFIG_PATH/komga
         target: /config
-      - type: bind
-        source: $COMICS_PATH/
-        target: /books
+      - <<: *hdd
+        source: "$COMICS_PATH/"
+        target: "/books"
         read_only: true
-      - type: bind
-        source: $MAGAZINES_PATH/
-        target: /magazines
+      - <<: *hdd
+        source: "$MAGAZINES_PATH/"
+        target: "/magazines"
         read_only: true
       - type: bind
         source: /etc/timezone
@@ -1265,6 +1459,17 @@ services:
     restart: always
 
   rsync-server:
+    depends_on:
+      mount-check-10tb-1:
+        condition: service_healthy
+      mount-check-10tb-2:
+        condition: service_healthy
+      mount-check-10tb-4:
+        condition: service_healthy
+      mount-check-12tb-1:
+        condition: service_healthy
+      mount-check-4tb-1:
+        condition: service_healthy
     container_name: rsync-server
     image: lscr.io/linuxserver/openssh-server:latest
     environment:
@@ -1277,27 +1482,83 @@ services:
       SUDO_ACCESS: "false"
     volumes:
       - $HOME/.ssh/id_rsa.pub:/pubkeys/id_rsa.pub:ro
-      - $EBOOKS_AUDIOBOOKS_PATH:/data/ebooks_audiobooks:ro
-      - $EBOOKS_FR_PATH:/data/ebooks_fr:ro
-      - $GAMES_PATH:/data/games:ro
-      - $SWITCH_HOMEBREW_PATH:/data/Switch_Homebrew:ro
-      - $PS4_PATH:/data/PS4:ro
-      - $MOVIES_PATH:/data/movies:ro
-      - $MOVIES_FR_PATH:/data/Movies(French):ro
-      - $MOVIES_SPORT_PATH:/data/Sport:ro
-      - $TV_SHOWS_PATH:/data/TV Shows:ro
+      - <<: *hdd
+        source: "$EBOOKS_AUDIOBOOKS_PATH"
+        target: "/data/ebooks_audiobooks"
+        read_only: true
+      - <<: *hdd
+        source: "$EBOOKS_FR_PATH"
+        target: "/data/ebooks_fr"
+        read_only: true
+      - <<: *hdd
+        source: "$GAMES_PATH"
+        target: "/data/games"
+        read_only: true
+      - <<: *hdd
+        source: "$SWITCH_HOMEBREW_PATH"
+        target: "/data/Switch_Homebrew"
+        read_only: true
+      - <<: *hdd
+        source: "$PS4_PATH"
+        target: "/data/PS4"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_PATH"
+        target: "/data/movies"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_FR_PATH"
+        target: "/data/Movies(French)"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_SPORT_PATH"
+        target: "/data/Sport"
+        read_only: true
+      - <<: *hdd
+        source: "$TV_SHOWS_PATH"
+        target: "/data/TV Shows"
+        read_only: true
       # writable: target of `funk-send` (dotfiles) pushing converted shows from beefunk
-      - $TV_SHOWS_PATH:/upload/TV Shows
-      - $MUSIC_ROOT_PATH:/data/music:ro
-      - $PICTURES_PATH:/data/pictures:ro
-      - $PIWIGO_CONFIG_PATH/piwigo/www/gallery/upload:/data/pictures_piwigo:ro
-      - $SHARE_PATH:/data/share:ro
-      - $TORRENT_PATH:/data/torrent:ro
-      - $SELF_IMPROVEMENT_PATH:/data/self_improvement:ro
-      - $PODCASTS_PATH:/data/podcasts:ro
+      - <<: *hdd
+        source: "$TV_SHOWS_PATH"
+        target: "/upload/TV Shows"
+      - <<: *hdd
+        source: "$MUSIC_ROOT_PATH"
+        target: "/data/music"
+        read_only: true
+      - <<: *hdd
+        source: "$PICTURES_PATH"
+        target: "/data/pictures"
+        read_only: true
+      - <<: *hdd
+        source: "$PIWIGO_CONFIG_PATH/piwigo/www/gallery/upload"
+        target: "/data/pictures_piwigo"
+        read_only: true
+      - <<: *hdd
+        source: "$SHARE_PATH"
+        target: "/data/share"
+        read_only: true
+      - <<: *hdd
+        source: "$TORRENT_PATH"
+        target: "/data/torrent"
+        read_only: true
+      - <<: *hdd
+        source: "$SELF_IMPROVEMENT_PATH"
+        target: "/data/self_improvement"
+        read_only: true
+      - <<: *hdd
+        source: "$PODCASTS_PATH"
+        target: "/data/podcasts"
+        read_only: true
       - $DOCKER_CONFIG_PATH:/data/docker:ro
-      - $NEXTCLOUD_DATA_PATH:/data/nextcloud:ro
-      - $TORRENT_PATH/data/games:/data/games_torrent:ro
+      - <<: *hdd
+        source: "$NEXTCLOUD_DATA_PATH"
+        target: "/data/nextcloud"
+        read_only: true
+      - <<: *hdd
+        source: "$TORRENT_PATH/data/games"
+        target: "/data/games_torrent"
+        read_only: true
     networks:
       frontend: null
     ports:
@@ -1305,6 +1566,17 @@ services:
     restart: always
 
   samba:
+    depends_on:
+      mount-check-10tb-1:
+        condition: service_healthy
+      mount-check-10tb-2:
+        condition: service_healthy
+      mount-check-10tb-4:
+        condition: service_healthy
+      mount-check-12tb-1:
+        condition: service_healthy
+      mount-check-4tb-1:
+        condition: service_healthy
     image: crazymax/samba:latest
     container_name: samba
     environment:
@@ -1315,16 +1587,44 @@ services:
     ports:
       - "445:445/tcp"
     volumes:
-      - $EBOOKS_AUDIOBOOKS_PATH:/share1:ro
-      - $GAMES_PATH:/share2:ro
-      - $MOVIES_PATH:/share3:ro
-      - $MUSIC_PATH:/share4:ro
-      - $PICTURES_PATH:/share5
-      - $SHARE_PATH:/share6
-      - $TORRENT_PATH:/share7:ro
-      - $SELF_IMPROVEMENT_PATH:/share8:ro
-      - $PODCASTS_PATH:/share9:ro
-      - $TV_SHOWS_PATH:/share10:ro
+      - <<: *hdd
+        source: "$EBOOKS_AUDIOBOOKS_PATH"
+        target: "/share1"
+        read_only: true
+      - <<: *hdd
+        source: "$GAMES_PATH"
+        target: "/share2"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_PATH"
+        target: "/share3"
+        read_only: true
+      - <<: *hdd
+        source: "$MUSIC_PATH"
+        target: "/share4"
+        read_only: true
+      - <<: *hdd
+        source: "$PICTURES_PATH"
+        target: "/share5"
+      - <<: *hdd
+        source: "$SHARE_PATH"
+        target: "/share6"
+      - <<: *hdd
+        source: "$TORRENT_PATH"
+        target: "/share7"
+        read_only: true
+      - <<: *hdd
+        source: "$SELF_IMPROVEMENT_PATH"
+        target: "/share8"
+        read_only: true
+      - <<: *hdd
+        source: "$PODCASTS_PATH"
+        target: "/share9"
+        read_only: true
+      - <<: *hdd
+        source: "$TV_SHOWS_PATH"
+        target: "/share10"
+        read_only: true
     configs:
       - source: samba_config
         target: /config.yml
@@ -1333,6 +1633,17 @@ services:
     restart: always
 
   filebrowserquantum:
+    depends_on:
+      mount-check-10tb-1:
+        condition: service_healthy
+      mount-check-10tb-2:
+        condition: service_healthy
+      mount-check-10tb-4:
+        condition: service_healthy
+      mount-check-12tb-1:
+        condition: service_healthy
+      mount-check-4tb-1:
+        condition: service_healthy
     image: gtstef/filebrowser:latest
     container_name: filebrowserquantum
     environment:
@@ -1345,14 +1656,37 @@ services:
     volumes:
       - $DOCKER_CONFIG_PATH/filebrowserquantum/data:/data
       - ./filebrowser/config.yaml:/config/config.yaml:ro
-      - $EBOOKS_AUDIOBOOKS_PATH:/srv/media/ebooks_audiobooks:ro
-      - $MUSIC_PATH:/srv/media/music:ro
-      - $MOVIES_PATH:/srv/media/movies:ro
-      - $TV_SHOWS_PATH:/srv/media/tv_shows:ro
-      - $TORRENT_PATH:/srv/media/torrent:ro
-      - $SELF_IMPROVEMENT_PATH:/srv/media/self_improvement:ro
-      - $GAMES_PATH:/srv/media/games:ro
-      - $SHARE_PATH:/srv/media/share
+      - <<: *hdd
+        source: "$EBOOKS_AUDIOBOOKS_PATH"
+        target: "/srv/media/ebooks_audiobooks"
+        read_only: true
+      - <<: *hdd
+        source: "$MUSIC_PATH"
+        target: "/srv/media/music"
+        read_only: true
+      - <<: *hdd
+        source: "$MOVIES_PATH"
+        target: "/srv/media/movies"
+        read_only: true
+      - <<: *hdd
+        source: "$TV_SHOWS_PATH"
+        target: "/srv/media/tv_shows"
+        read_only: true
+      - <<: *hdd
+        source: "$TORRENT_PATH"
+        target: "/srv/media/torrent"
+        read_only: true
+      - <<: *hdd
+        source: "$SELF_IMPROVEMENT_PATH"
+        target: "/srv/media/self_improvement"
+        read_only: true
+      - <<: *hdd
+        source: "$GAMES_PATH"
+        target: "/srv/media/games"
+        read_only: true
+      - <<: *hdd
+        source: "$SHARE_PATH"
+        target: "/srv/media/share"
     restart: unless-stopped
     labels:
       - traefik.enable=true
