@@ -809,6 +809,11 @@ services:
         source: "$MOVIES_PATH"
         target: "/data/movies"
         read_only: true
+      # beefunk_data no longer exists
+      # - <<: *hdd
+      #   source: "$MOVIES_FR_PATH"
+      #   target: "/data/movies_french"
+      #   read_only: true
       - <<: *hdd
         source: "$MOVIES_SPORT_PATH"
         target: "/data/movies_adventure_sports"
@@ -1006,6 +1011,10 @@ services:
       - <<: *hdd
         source: "$AUDIOBOOKS_PATH"
         target: "/audiobooks"
+      # beefunk_data no longer exists
+      # - <<: *hdd
+      #   source: "$PODCASTS_PATH"
+      #   target: "/podcasts"
       - $DOCKER_CONFIG_PATH/audiobookshelf:/config
       - $DOCKER_CONFIG_PATH/audiobookshelf_metadata>:/metadata
     networks:
