@@ -352,12 +352,6 @@ services:
     healthcheck:
       <<: *mount-check-health
       test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_12tb_d ' /host-proc/1/mountinfo"]
-  mount-check-data:
-    <<: *mount-check
-    container_name: mount-check-data
-    healthcheck:
-      <<: *mount-check-health
-      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_data ' /host-proc/1/mountinfo"]
   #
   romm:
     depends_on:
@@ -797,8 +791,6 @@ services:
         condition: service_healthy
       mount-check-12tb-d:
         condition: service_healthy
-      mount-check-data:
-        condition: service_healthy
     environment:
       - PUID=$PUID_USER
       - PGID=$PGID_USER
@@ -816,10 +808,6 @@ services:
       - <<: *hdd
         source: "$MOVIES_PATH"
         target: "/data/movies"
-        read_only: true
-      - <<: *hdd
-        source: "$MOVIES_FR_PATH"
-        target: "/data/movies_french"
         read_only: true
       - <<: *hdd
         source: "$MOVIES_SPORT_PATH"
@@ -1012,17 +1000,12 @@ services:
     depends_on:
       mount-check-12tb-c:
         condition: service_healthy
-      mount-check-data:
-        condition: service_healthy
     #    ports:
     #      - 13378:80
     volumes:
       - <<: *hdd
         source: "$AUDIOBOOKS_PATH"
         target: "/audiobooks"
-      - <<: *hdd
-        source: "$PODCASTS_PATH"
-        target: "/podcasts"
       - $DOCKER_CONFIG_PATH/audiobookshelf:/config
       - $DOCKER_CONFIG_PATH/audiobookshelf_metadata>:/metadata
     networks:
