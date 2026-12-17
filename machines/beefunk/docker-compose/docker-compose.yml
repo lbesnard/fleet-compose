@@ -42,6 +42,11 @@ services:
       - --entrypoints.web.address=:80
       - --providers.docker.exposedbydefault=false
       - --entrypoints.websecure.address=:443
+      # Traefik v3 defaults to a 60s readTimeout, which covers the whole request
+      # body and kills large uploads (e.g. videos to immich). 0 = no limit.
+      - --entrypoints.websecure.transport.respondingTimeouts.readTimeout=0
+      - --entrypoints.websecure.transport.respondingTimeouts.writeTimeout=0
+      - --entrypoints.websecure.transport.respondingTimeouts.idleTimeout=180s
       # Global HTTP->HTTPS redirect: every router on `web` is redirected to
       # `websecure`, so individual services no longer need a redirect middleware.
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
