@@ -6,7 +6,7 @@
 # Needs curl + jq. Safe to re-run: cached slices are HITs, so only new videos
 # cost bandwidth. With WARM_INTERVAL (seconds) set it loops forever.
 set -eu
-BASE="${1:-${IMMICH_URL:-http://immich-cache}}"
+BASE="${1:-${IMMICH_URL:-https://immich.funkybeefunk.duckdns.org}}"
 : "${IMMICH_API_KEY:?set IMMICH_API_KEY}"
 
 warm_all() {

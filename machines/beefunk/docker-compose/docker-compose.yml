@@ -1761,9 +1761,13 @@ services:
     image: alpine:3
     command: >
       sh -c "apk add --no-cache curl jq >/dev/null && exec sh /warm.sh"
+    dns:
+      - $SERVER_LAN_IP
+      - 8.8.8.8
     environment:
       IMMICH_API_KEY: $IMMICH_WARM_API_KEY
-      IMMICH_URL: http://immich-cache
+      # via traefik -> immich-cache, same path as the clients
+      IMMICH_URL: "https://immich.${DUCKDNS_DOMAIN}.duckdns.org"
       WARM_INTERVAL: "21600"   # every 6h
     volumes:
       - ./immich-cache/warm.sh:/warm.sh:ro
@@ -1771,6 +1775,7 @@ services:
       - proxy
     depends_on:
       - immich-cache
+      - traefik
     restart: unless-stopped
 
   digikam:
