@@ -65,7 +65,7 @@ services:
       <<: *mount-check-health
       test: ["CMD-SHELL", "grep -q ' /media/lbesnard/bfunk_4tb_1 ' /host-proc/1/mountinfo"]
   traefik:
-    image: traefik:v3.6
+    image: traefik:v3.8
     container_name: traefik
     command:
       - --api.dashboard=true
