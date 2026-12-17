@@ -1,3 +1,15 @@
+# Common settings for every bind mount from a data disk (/media/lbesnard/beefunk_*).
+# create_host_path: false = the container won't start if the folder is missing (disk not mounted).
+# Use it for any new HDD mount:
+#   - <<: *hdd
+#     source: $MUSIC_PATH
+#     target: /music
+#     read_only: true   # optional
+x-hdd: &hdd
+  type: bind
+  bind:
+    create_host_path: false
+
 networks:
   proxy:
     name: proxy
@@ -344,308 +356,192 @@ services:
       - $DOCKER_CONFIG_PATH/romm/resources:/romm/resources
       - $DOCKER_CONFIG_PATH/romm/assets:/romm/assets
       - $DOCKER_CONFIG_PATH/romm/config:/romm/config
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Atari - 2600"
         target: "/romm/library/atari2600/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Atari - 5200"
         target: "/romm/library/atari5200/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Atari - 7800"
         target: "/romm/library/atari7800/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Atari - 8-bit Family"
         target: "/romm/library/atari8bit/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Atari - Jaguar (J64)"
         target: "/romm/library/jaguar/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Atari - Lynx (LYX)"
         target: "/romm/library/lynx/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Atari - ST"
         target: "/romm/library/atarist/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Bandai - Design Master Denshi Mangajuku"
         target: "/romm/library/designmaster/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Bandai - Gundam RX-78"
         target: "/romm/library/gundamrx78/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Bandai - WonderSwan"
         target: "/romm/library/wonderswan/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Bandai - WonderSwan Color"
         target: "/romm/library/wonderswan-color/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Coleco - ColecoVision"
         target: "/romm/library/colecovision/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Commodore - 64"
         target: "/romm/library/c64/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Commodore - Amiga"
         target: "/romm/library/amiga/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Commodore - Plus-4"
         target: "/romm/library/c-plus-4/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Commodore - VIC-20"
         target: "/romm/library/vic-20/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/FinalBurn Neo v1.0.0.03 Arcade Games"
         target: "/romm/library/fbneo/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Microsoft - Xbox"
         target: "/romm/library/xbox/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Microsoft - Xbox 360"
         target: "/romm/library/xbox360/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/NEC - PC Engine - TurboGrafx-16"
         target: "/romm/library/pcengine/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/NEC - PC Engine CD"
         target: "/romm/library/pcenginecd/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/NEC - PC Engine SuperGrafx"
         target: "/romm/library/supergrafx/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/NEC - PC-98 (Flux)"
         target: "/romm/library/pc-9800-series/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - DS"
         target: "/romm/library/nds/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Game Boy"
         target: "/romm/library/gb/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Game Boy Color"
         target: "/romm/library/gbc/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Game Boy Advance"
         target: "/romm/library/gba/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Game & Watch"
         target: "/romm/library/g-and-w/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Nintendo 64/ROMs"
         target: "/romm/library/n64/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Nintendo 64DD"
         target: "/romm/library/64dd/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Nintendo Entertainment System"
         target: "/romm/library/nes/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Satellaview"
         target: "/romm/library/satellaview/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Super Nintendo Entertainment System/ROMs"
         target: "/romm/library/snes/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Nintendo - Virtual Boy"
         target: "/romm/library/virtualboy/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - 32X"
         target: "/romm/library/sega32/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - CD 32X"
         target: "/romm/library/segacd32/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - Dreamcast"
         target: "/romm/library/dreamcast/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - Game Gear"
         target: "/romm/library/gamegear/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - Master System - Mark III"
         target: "/romm/library/sms/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - Mega Drive - Genesis"
         target: "/romm/library/genesis/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - Mega-CD - Sega CD"
         target: "/romm/library/segacd/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - PICO"
         target: "/romm/library/sega-pico/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sega - Saturn"
         target: "/romm/library/saturn/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sinclair - ZX Spectrum"
         target: "/romm/library/zxs/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sinclair - ZX Spectrum +3"
         target: "/romm/library/zx-spectrum-next/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/SNK - Neo Geo Pocket"
         target: "/romm/library/neo-geo-pocket/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/SNK - Neo Geo Pocket Color"
         target: "/romm/library/neo-geo-pocket-color/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/SNK - NeoGeo"
         target: "/romm/library/neogeoaes/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/SNK - NeoGeo (MVS)"
         target: "/romm/library/neogeomvs/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sony - PlayStation"
         target: "/romm/library/psx/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/Sony - PlayStation 2"
         target: "/romm/library/ps2/roms"
-        bind:
-          create_host_path: false
 
-      - type: bind
+      - <<: *hdd
         source: "${ROMS_PATH}/The 3DO Company - 3DO"
         target: "/romm/library/3do/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${GAMES_PATH}/emulation/Nintendo/Wii/wbfs/"
         target: "/romm/library/wii/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${GAMES_PATH}/emulation/Nintendo/WiiU/"
         target: "/romm/library/wiiu/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${GAMES_PATH}/emulation/Nintendo/Gamecube/games/"
         target: "/romm/library/ngc/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${GAMES_PATH}/emulation/Nintendo/3DS/3DS"
         target: "/romm/library/3ds/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${GAMES_PATH}/emulation/Nintendo/3DS/N3DS/"
         target: "/romm/library/new-nintendo-3ds/roms"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "${GAMES_PATH}/emulation/Nintendo/Switch/"
         target: "/romm/library/switch/roms"
-        bind:
-          create_host_path: false
 
     labels:
       - "traefik.enable=true"
@@ -693,11 +589,9 @@ services:
     volumes:
       - $DOCKER_CONFIG_PATH/telegram:/config
       # Telegram Desktop's default download folder
-      - type: bind
+      - <<: *hdd
         source: "$TELEGRAM_DOWNLOAD_PATH"
         target: "/config/Downloads/Telegram Desktop"
-        bind:
-          create_host_path: false
     # ports:
     #   - 3010:3000
     #   - 3011:3001
@@ -798,11 +692,9 @@ services:
       - TZ=Etc/UTC
     volumes:
       - $DOCKER_CONFIG_PATH/pyload-ng/config:/config
-      - type: bind
+      - <<: *hdd
         source: "$PYLOAD_DL_PATH"
         target: "/downloads"
-        bind:
-          create_host_path: false
     dns:
       - 8.8.8.8
       - $SERVER_LAN_IP
@@ -834,11 +726,9 @@ services:
       - /dev/dri:/dev/dri
     volumes:
       - $DOCKER_CONFIG_PATH/unmanic:/config
-      - type: bind
+      - <<: *hdd
         source: "$TV_SHOWS_PATH"
         target: "/library_shows"
-        bind:
-          create_host_path: false
       - /tmp/unmanic:/tmp/unmanic
     # ports:
     # - 8877:8888
@@ -867,42 +757,30 @@ services:
       - JELLYFIN_PublishedServerUrl=https://jellyfin.${DUCKDNS_DOMAIN}.duckdns.org
     volumes:
       - $DOCKER_CONFIG_PATH/jellyfin:/config
-      - type: bind
+      - <<: *hdd
         source: "${TV_SHOWS_PATH}"
         target: "/data/tvshows"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MOVIES_PATH"
         target: "/data/movies"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MOVIES_FR_PATH"
         target: "/data/movies_french"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MOVIES_SPORT_PATH"
         target: "/data/movies_adventure_sports"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$YOGA_GLO_PATH"
         target: "/data/yoga_glo"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$GUITAR_VIDEOS_PATH"
         target: "/data/guitar"
         read_only: true
-        bind:
-          create_host_path: false
       - /dev/dri:/dev/dri #optional
     # ports:
     #   - 8096:8096 #http
@@ -968,12 +846,10 @@ services:
     volumes:
       - $DOCKER_CONFIG_PATH/navidrome:/data
       - $DOCKER_CONFIG_PATH/navidrome/plugins:/plugin
-      - type: bind
+      - <<: *hdd
         source: "$MUSIC_PATH"
         target: "/music"
         read_only: true
-        bind:
-          create_host_path: false
 
   moode-check:
     image: busybox:latest
@@ -1013,12 +889,10 @@ services:
       - moode_mpd_nfs:/var/lib/mpd:ro
       - moode_mnt_nfs:/mnt:ro
       # - $MUSIC_PATH:/var/lib/mpd/music:ro
-      - type: bind
+      - <<: *hdd
         source: "$MUSIC_PATH"
         target: "/mnt/NAS/beefunkMusic"
         read_only: true
-        bind:
-          create_host_path: false
       - $DOCKER_CONFIG_PATH/mympd/workdir:/var/lib/mympd
       - $DOCKER_CONFIG_PATH/mympd/cachedir:/var/cache/mympd
       ## Optional for myGPIOd support
@@ -1086,16 +960,12 @@ services:
     #    ports:
     #      - 13378:80
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "$AUDIOBOOKS_PATH"
         target: "/audiobooks"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$PODCASTS_PATH"
         target: "/podcasts"
-        bind:
-          create_host_path: false
       - $DOCKER_CONFIG_PATH/audiobookshelf:/config
       - $DOCKER_CONFIG_PATH/audiobookshelf_metadata>:/metadata
     networks:
@@ -1120,11 +990,9 @@ services:
       #- GUAC_USER=admin
       #- GUAC_PASS=admin
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "$EBOOKS_PATH"
         target: "/config"
-        bind:
-          create_host_path: false
       # - $SHARE_PATH:/share
       # - $TORRENT_PATH:/torrent
       - $DOCKER_CONFIG_PATH/firefox/Downloads:/firefox
@@ -1153,12 +1021,10 @@ services:
       - WATCHTOWER_CLEANUP=true
     volumes:
       - $DOCKER_CONFIG_PATH/calibre-web:/config
-      - type: bind
+      - <<: *hdd
         source: "$EBOOKS_PATH"
         target: "/books"
         read_only: true
-        bind:
-          create_host_path: false
     #    ports:
     #      - 8083:8083
     restart: unless-stopped
@@ -1186,11 +1052,9 @@ services:
       - $DOCKER_CONFIG_PATH/cwa/config:/config
       - $DOCKER_CONFIG_PATH/cwa/ingest:/cwa-book-ingest
       # existing calibre library (same folder calibre mounts as /config). CWA writes to metadata.db
-      - type: bind
+      - <<: *hdd
         source: "$EBOOKS_PATH"
         target: "/calibre-library"
-        bind:
-          create_host_path: false
     restart: unless-stopped
     networks:
       - proxy
@@ -1284,24 +1148,18 @@ services:
       - type: bind
         source: $DOCKER_CONFIG_PATH/komga
         target: /config
-      - type: bind
+      - <<: *hdd
         source: $COMICS_PATH/
         target: /books
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: $MAGAZINES_PATH/
         target: /magazines
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: $MUSIC_SHEETS_PATH/
         target: /music_sheet
         read_only: true
-        bind:
-          create_host_path: false
       - type: bind
         source: /etc/timezone
         target: /etc/timezone
@@ -1344,18 +1202,14 @@ services:
       BDNEX_USER: "${BDNEX_USER}"
       BDNEX_PASSWORD: "${BDNEX_PASSWORD}"
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "${COMICS_DIR}"
         target: "/comics"
-        bind:
-          create_host_path: false
       - "${CONFIG_DIR:-./config}:/config"        # bdnex.yaml
       - "${DATA_DIR}:/data"              # the library (SQLite)
-      - type: bind
+      - <<: *hdd
         source: "/media/lbesnard/beefunk_12tb_a/comics_import"
         target: "/inbox"
-        bind:
-          create_host_path: false
       - "${COVERS_DIR}:/covers"        # downloaded covers
       # - "${INBOX_DIR}:/inbox"                  # a folder of new downloads: add it to `import.sources` as /inbox
     networks:
@@ -1385,12 +1239,10 @@ services:
       - proxy
     volumes:
       # Your lesson files. Mounted read-only: FretShelf never changes them.
-      - type: bind
+      - <<: *hdd
         source: "$MUSIC_SHEETS_PATH/guitar/"
         target: "/library"
         read_only: true
-        bind:
-          create_host_path: false
       # Accounts, favourites, progress, chapters. Back this up.
       - ./fretshelf_data:/data
       # Converted videos. Can grow large; safe to delete.
@@ -1425,42 +1277,30 @@ services:
       SUDO_ACCESS: "false"
     volumes:
       - $HOME/.ssh/id_rsa.pub:/pubkeys/id_rsa.pub:ro
-      - type: bind
+      - <<: *hdd
         source: "$PICTURES_PATH/Pictures/"
         target: "/data/Pictures"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MOVIES_PATH"
         target: "/data/movies"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$GAMES_PATH"
         target: "/data/games"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MUSIC_ROOT_PATH"
         target: "/data/music"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$SELF_IMPROVEMENT_PATH"
         target: "/data/self_improvement"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$EBOOKS_AUDIOBOOKS_PATH"
         target: "/data/ebooks_audiobooks"
         read_only: true
-        bind:
-          create_host_path: false
       - $DOCKER_CONFIG_PATH:/data/docker:ro
       - $DOCKER_CONFIG_PATH/navidrome:/data/navidrome:ro
     ports:
@@ -1477,11 +1317,9 @@ services:
     environment:
       - NFS_EXPORT_0=${PICTURES_PATH} *(rw,async,no_subtree_check,no_root_squash)
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "${PICTURES_PATH}"
         target: "${PICTURES_PATH}"
-        bind:
-          create_host_path: false
     ports:
       - "2049:2049"
 
@@ -1500,40 +1338,28 @@ services:
     ports:
       - "445:445/tcp"
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "$MOVIES_PATH"
         target: "/share1"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$TV_SHOWS_PATH"
         target: "/share2"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$SELF_IMPROVEMENT_PATH"
         target: "/share3"
         read_only: true
-        bind:
-          create_host_path: false
       - $PICTURES_EXPORT_PATH:/share4
-      - type: bind
+      - <<: *hdd
         source: "$PICTURES_PATH"
         target: "/share5"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MUSIC_PATH"
         target: "/share6"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$SWITCH_PATH"
         target: "/share7"
-        bind:
-          create_host_path: false
     configs:
       - source: samba_config
         target: /config.yml
@@ -1571,41 +1397,29 @@ services:
     volumes:
       - $DOCKER_CONFIG_PATH/filebrowserquantum/data:/data
       - ./filebrowser/config.yaml:/config/config.yaml:ro
-      - type: bind
+      - <<: *hdd
         source: "$EBOOKS_AUDIOBOOKS_PATH"
         target: "/srv/media/ebooks_audiobooks"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MUSIC_PATH"
         target: "/srv/media/music"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$MOVIES_PATH"
         target: "/srv/media/movies"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$SELF_IMPROVEMENT_PATH"
         target: "/srv/media/self_improvement"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$GAMES_PATH"
         target: "/srv/media/games"
         read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$SHARE_PATH"
         target: "/srv/media/share"
-        bind:
-          create_host_path: false
 
     restart: unless-stopped
 
@@ -1633,11 +1447,9 @@ services:
     volumes:
       - ./copyparty/cfg:/cfg:ro
       - $DOCKER_CONFIG_PATH/copyparty/hist:/hist
-      - type: bind
+      - <<: *hdd
         source: "$SHARE_PATH/copyparty"
         target: "/w/share"
-        bind:
-          create_host_path: false
     restart: unless-stopped
     networks:
       - proxy
@@ -1684,16 +1496,12 @@ services:
       - $SERVER_LAN_IP
       - 8.8.8.8
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "$SWITCH_PATH"
         target: "/games"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$SWITCH_HOMEBREW_PATH"
         target: "/homebrew"
-        bind:
-          create_host_path: false
       - $DOCKER_CONFIG_PATH/aerofoil/config:/app/config
       - $DOCKER_CONFIG_PATH/aerofoil/data:/app/data
     environment:
@@ -1724,11 +1532,9 @@ services:
     volumes:
       - /opt/docker_config/syncthing/config:/config
       # - $SYNCTHING_DATA_PATH/game_saves:/game_saves
-      - type: bind
+      - <<: *hdd
         source: "$SYNCTHING_DATA_PATH/"
         target: "/sync"
-        bind:
-          create_host_path: false
       # - $PICTURES_PATH/syncthing_sd_to_server:/sync/pictures_sd_to_server
       # - /path/to/data2:/data2
     ports:
@@ -1878,16 +1684,12 @@ services:
     devices:
       - /dev/dri:/dev/dri
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "$PICTURES_PATH/Digikam_linuxserver"
         target: "/config"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$PICTURES_PATH/Pictures"
         target: "/photos"
-        bind:
-          create_host_path: false
     # ports:
     # - "3001:3001"
     shm_size: "2gb"
@@ -1933,21 +1735,15 @@ services:
     devices:
       - /dev/dri:/dev/dri
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "$PICTURES_PATH/Pictures"
         target: "/Pictures"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$PICTURES_PATH/Export"
         target: "/Export"
-        bind:
-          create_host_path: false
-      - type: bind
+      - <<: *hdd
         source: "$PICTURES_PATH/darktable_docker_config"
         target: "/config"
-        bind:
-          create_host_path: false
       # custom init: fetches darktable-store styles into /config/darktable-styles-import
       - ./darktable/custom-cont-init.d:/custom-cont-init.d:ro
       - ./darktable/store:/opt/darktable-store:ro
@@ -2007,11 +1803,9 @@ services:
       # - 4001:4001
     command: -db /data/store.db
     volumes:
-      - type: bind
+      - <<: *hdd
         source: "$SHARE_PATH/picoshare"
         target: "/data"
-        bind:
-          create_host_path: false
     restart: unless-stopped  
     networks:
       - proxy
@@ -2123,26 +1917,18 @@ services:
     # - 29051:29051
     # - 51413:51413/udp
     volumes:
-    - type: bind
+    - <<: *hdd
       source: "$TORRENT_PATH/downloads"
       target: "/downloads"
-      bind:
-        create_host_path: false
-    - type: bind
+    - <<: *hdd
       source: "$TORRENT_PATH/data"
       target: "/data"
-      bind:
-        create_host_path: false
-    - type: bind
+    - <<: *hdd
       source: "$TORRENT_PATH/config"
       target: "/config"
-      bind:
-        create_host_path: false
-    - type: bind
+    - <<: *hdd
       source: "$TORRENT_PATH/watch"
       target: "/watch"
-      bind:
-        create_host_path: false
     restart: unless-stopped
 
 
@@ -2166,11 +1952,9 @@ services:
     # ports are taken over by gluetun
     volumes:
       - $DOCKER_CONFIG_PATH/amule/.aMule:/home/amule/.aMule
-      - type: bind
+      - <<: *hdd
         source: "$TORRENT_PATH"
         target: "/downloads"
-        bind:
-          create_host_path: false
     restart: unless-stopped
 
 
