@@ -883,6 +883,61 @@ services:
       OPENAI_API_KEY: $OPENAI_API_KEY
       BASE_URL: https://mealie.evryfunk.home
 
+  # Tandoor recipes. Tandoor 2 bundles nginx, so no separate nginx container.
+  # Needs in .env.vault: TANDOOR_SECRET_KEY (base64 /dev/urandom | head -c50) and TANDOOR_POSTGRES_PASSWORD.
+  tandoor-db:
+    image: postgres:16-alpine
+    container_name: tandoor-db
+    restart: always
+    environment:
+      POSTGRES_DB: djangodb
+      POSTGRES_USER: djangouser
+      POSTGRES_PASSWORD: $TANDOOR_POSTGRES_PASSWORD
+    volumes:
+      - $DOCKER_CONFIG_PATH/tandoor/postgresql:/var/lib/postgresql/data
+
+  tandoor:
+    image: vabene1111/recipes:latest
+    container_name: tandoor
+    restart: always
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
+      tandoor-db:
+        condition: service_started
+    environment:
+      SECRET_KEY: $TANDOOR_SECRET_KEY
+      TZ: $TZ
+      ALLOWED_HOSTS: tandoor.${TRAEFIK_DUCKDNS_DOMAIN}.duckdns.org,tandoor.${SERVER_DOMAIN}.lan,tandoor.${SERVER_DOMAIN}.home,tandoor.${SERVER_DOMAIN}.local,${SERVER_DOMAIN}.home,${SERVER_LAN_IP}
+      DB_ENGINE: django.db.backends.postgresql
+      POSTGRES_HOST: tandoor-db
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: djangodb
+      POSTGRES_USER: djangouser
+      POSTGRES_PASSWORD: $TANDOOR_POSTGRES_PASSWORD
+      # External recipes: the PDF folder below is the "Local" storage path to add in Tandoor.
+      LOCAL_STORAGE_PATHS: /opt/recipes/externalfiles
+    volumes:
+      - staticfiles_tandoor:/opt/recipes/staticfiles
+      - $DOCKER_CONFIG_PATH/tandoor/mediafiles:/opt/recipes/mediafiles
+      # TODO: replace CHANGE_ME_USER (and Recipes if the folder is named differently) with the real Nextcloud
+      # user / folder holding the PDFs. Read-only: Tandoor only links the files, it never changes them.
+      - <<: *hdd
+        source: "$NEXTCLOUD_DATA_PATH/CHANGE_ME_USER/files/Recipes"
+        target: /opt/recipes/externalfiles
+        read_only: true
+    ports:
+      - 1141:80
+    networks:
+      - default
+      - proxy
+    labels:
+      com.centurylinklabs.watchtower.enable: true
+      traefik.enable: "true"
+      traefik.http.routers.tandoor.entrypoints: websecure
+      traefik.http.routers.tandoor.tls: "true"
+      traefik.http.services.tandoor.loadbalancer.server.port: "80"
+
   tubearchivist:
     image: bbilly1/tubearchivist:latest
     container_name: tubearchivist
@@ -1106,6 +1161,7 @@ secrets:
   samba_password:
     environment: SAMBA_PICTURES_PASSWORD
 volumes:
+  staticfiles_tandoor:
   netdatalib:
   netdatacache:
   photoprism-originals:
