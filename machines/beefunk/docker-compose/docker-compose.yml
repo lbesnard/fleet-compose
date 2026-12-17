@@ -1,3 +1,15 @@
+# Common definition of the per-disk mount checkers (mount-check-*).
+x-mount-check: &mount-check
+  image: busybox:latest
+  volumes:
+    - /proc:/host-proc:ro
+  command: ["sh", "-c", "while true; do sleep 30; done"]
+  healthcheck: &mount-check-health
+    interval: 5s
+    timeout: 2s
+    retries: 3
+    start_period: 2s
+
 # Common settings for every bind mount from a data disk (/media/lbesnard/beefunk_*).
 # create_host_path: false = the container won't start if the folder is missing (disk not mounted).
 # Use it for any new HDD mount:
@@ -314,20 +326,39 @@ services:
       - pihole
       - traefik
 
-  media-mount-check:
-    image: busybox:latest
-    container_name: media-mount-check
-    volumes:
-      - /proc:/host-proc:ro
-    command: ["sh", "-c", "while true; do sleep 30; done"]
+  # One checker per data disk: healthy only while that disk is really mounted.
+  # A container using a disk must list its checker under depends_on (condition: service_healthy).
+  mount-check-12tb-a:
+    <<: *mount-check
+    container_name: mount-check-12tb-a
     healthcheck:
-      test: ["CMD-SHELL", "grep -q ' $MOUNT_CHECK ' /host-proc/1/mountinfo"]
-      interval: 5s
-      timeout: 2s
-      retries: 3
-      start_period: 2s
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_12tb_a ' /host-proc/1/mountinfo"]
+  mount-check-12tb-b:
+    <<: *mount-check
+    container_name: mount-check-12tb-b
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_12tb_b ' /host-proc/1/mountinfo"]
+  mount-check-12tb-c:
+    <<: *mount-check
+    container_name: mount-check-12tb-c
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_12tb_c ' /host-proc/1/mountinfo"]
+  mount-check-12tb-d:
+    <<: *mount-check
+    container_name: mount-check-12tb-d
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_12tb_d ' /host-proc/1/mountinfo"]
   #
   romm:
+    depends_on:
+      mount-check-12tb-a:
+        condition: service_healthy
+      mount-check-12tb-b:
+        condition: service_healthy
     image: rommapp/romm:latest
     container_name: romm
     restart: unless-stopped
@@ -578,6 +609,9 @@ services:
       - "traefik.http.services.firefox.loadbalancer.server.port=3000"
 
   telegram:
+    depends_on:
+      mount-check-12tb-a:
+        condition: service_healthy
     image: lscr.io/linuxserver/telegram:latest
     container_name: telegram
     security_opt:
@@ -684,6 +718,9 @@ services:
       com.centurylinklabs.watchtower.enable: true
   ##################
   pyload:
+    depends_on:
+      mount-check-12tb-a:
+        condition: service_healthy
     image: lscr.io/linuxserver/pyload-ng:latest
     container_name: pyload-ng
     environment:
@@ -713,6 +750,9 @@ services:
     # - 8000:8000
     # - 9666:9666 #optional
   unmanic:
+    depends_on:
+      mount-check-12tb-d:
+        condition: service_healthy
     container_name: unmanic
     image: josh5/unmanic:latest
     restart: unless-stopped
@@ -745,7 +785,11 @@ services:
     image: linuxserver/jellyfin
     container_name: jellyfin
     depends_on:
-      media-mount-check:
+      mount-check-12tb-a:
+        condition: service_healthy
+      mount-check-12tb-c:
+        condition: service_healthy
+      mount-check-12tb-d:
         condition: service_healthy
     environment:
       - PUID=$PUID_USER
@@ -765,10 +809,11 @@ services:
         source: "$MOVIES_PATH"
         target: "/data/movies"
         read_only: true
-      - <<: *hdd
-        source: "$MOVIES_FR_PATH"
-        target: "/data/movies_french"
-        read_only: true
+      # beefunk_data no longer exists
+      # - <<: *hdd
+      #   source: "$MOVIES_FR_PATH"
+      #   target: "/data/movies_french"
+      #   read_only: true
       - <<: *hdd
         source: "$MOVIES_SPORT_PATH"
         target: "/data/movies_adventure_sports"
@@ -805,7 +850,7 @@ services:
     image: deluan/navidrome
     container_name: navidrome
     depends_on:
-      media-mount-check:
+      mount-check-12tb-c:
         condition: service_healthy
     user: $PUID_USER:$PGID_USER # should be owner of volumes
     dns:
@@ -869,6 +914,9 @@ services:
       start_period: 5s
 
   mympd:
+    depends_on:
+      mount-check-12tb-c:
+        condition: service_healthy
     image: ghcr.io/jcorporation/mympd/mympd
     container_name: mympd
     # ports:
@@ -955,7 +1003,7 @@ services:
     container_name: audiobookshelf
     image: ghcr.io/advplyr/audiobookshelf:latest
     depends_on:
-      media-mount-check:
+      mount-check-12tb-c:
         condition: service_healthy
     #    ports:
     #      - 13378:80
@@ -963,9 +1011,10 @@ services:
       - <<: *hdd
         source: "$AUDIOBOOKS_PATH"
         target: "/audiobooks"
-      - <<: *hdd
-        source: "$PODCASTS_PATH"
-        target: "/podcasts"
+      # beefunk_data no longer exists
+      # - <<: *hdd
+      #   source: "$PODCASTS_PATH"
+      #   target: "/podcasts"
       - $DOCKER_CONFIG_PATH/audiobookshelf:/config
       - $DOCKER_CONFIG_PATH/audiobookshelf_metadata>:/metadata
     networks:
@@ -980,7 +1029,7 @@ services:
     image: linuxserver/calibre
     container_name: calibre
     depends_on:
-      media-mount-check:
+      mount-check-12tb-c:
         condition: service_healthy
     environment:
       - PUID=$PUID_USER
@@ -1029,7 +1078,10 @@ services:
     #      - 8083:8083
     restart: unless-stopped
     depends_on:
-      - calibre
+      mount-check-12tb-c:
+        condition: service_healthy
+      calibre:
+        condition: service_started
     networks:
       - proxy
     labels:
@@ -1041,6 +1093,9 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   cwa:
+    depends_on:
+      mount-check-12tb-c:
+        condition: service_healthy
     image: crocodilestick/calibre-web-automated:latest
     container_name: cwa
     environment:
@@ -1142,7 +1197,7 @@ services:
     image: gotson/komga
     container_name: komga
     depends_on:
-      media-mount-check:
+      mount-check-12tb-c:
         condition: service_healthy
     volumes:
       - type: bind
@@ -1184,6 +1239,11 @@ services:
       - "com.centurylinklabs.watchtower.enable=true"
 
   bdnex:
+    depends_on:
+      mount-check-12tb-a:
+        condition: service_healthy
+      mount-check-12tb-c:
+        condition: service_healthy
     build: https://github.com/lbesnard/bdnex.git#main
     pull_policy: build
     image: bdnex:local
@@ -1225,6 +1285,9 @@ services:
       - traefik.http.services.bdnex.loadbalancer.server.port=8765
 
   fretshelf:
+    depends_on:
+      mount-check-12tb-c:
+        condition: service_healthy
     # build: https://github.com/lbesnard/fretshelf.git#main
     # pull_policy: build
     # image: fretshelf:local
@@ -1265,7 +1328,11 @@ services:
     image: lscr.io/linuxserver/openssh-server:latest
     container_name: rsync-server
     depends_on:
-      media-mount-check:
+      mount-check-12tb-a:
+        condition: service_healthy
+      mount-check-12tb-b:
+        condition: service_healthy
+      mount-check-12tb-c:
         condition: service_healthy
     environment:
       PUID: $PUID_USER
@@ -1309,6 +1376,9 @@ services:
     restart: always
   #######################
   nfs:
+    depends_on:
+      mount-check-12tb-c:
+        condition: service_healthy
     image: erichough/nfs-server:latest
     container_name: nfs_server
     restart: unless-stopped
@@ -1328,7 +1398,13 @@ services:
     image: crazymax/samba:latest
     container_name: samba
     depends_on:
-      media-mount-check:
+      mount-check-12tb-a:
+        condition: service_healthy
+      mount-check-12tb-b:
+        condition: service_healthy
+      mount-check-12tb-c:
+        condition: service_healthy
+      mount-check-12tb-d:
         condition: service_healthy
     environment:
       TZ: $TZ
@@ -1384,7 +1460,13 @@ services:
     container_name: filebrowserquantum
 
     depends_on:
-      media-mount-check:
+      mount-check-12tb-a:
+        condition: service_healthy
+      mount-check-12tb-b:
+        condition: service_healthy
+      mount-check-12tb-c:
+        condition: service_healthy
+      mount-check-12tb-d:
         condition: service_healthy
 
     environment:
@@ -1438,7 +1520,7 @@ services:
     image: copyparty/ac:latest
     container_name: copyparty
     depends_on:
-      media-mount-check:
+      mount-check-12tb-d:
         condition: service_healthy
     user: "${PUID_USER}:${PGID_USER}"
     environment:
@@ -1490,7 +1572,7 @@ services:
     container_name: aerofoil
     image: luketanti/aerofoil:latest
     depends_on:
-      media-mount-check:
+      mount-check-12tb-b:
         condition: service_healthy
     dns:
       - $SERVER_LAN_IP
@@ -1522,6 +1604,9 @@ services:
       - "traefik.http.services.aerofoil.loadbalancer.server.port=8465"
 
   syncthing:
+    depends_on:
+      mount-check-12tb-a:
+        condition: service_healthy
     image: lscr.io/linuxserver/syncthing:latest
     container_name: syncthing
     hostname: syncthing #optional
@@ -1696,7 +1781,10 @@ services:
     dns:
       - $SERVER_LAN_IP
     depends_on:
-      - pihole
+      mount-check-12tb-c:
+        condition: service_healthy
+      pihole:
+        condition: service_started
     restart: unless-stopped
     networks:
       - proxy
@@ -1752,7 +1840,10 @@ services:
       - $SERVER_LAN_IP
       - 8.8.8.8
     depends_on:
-      - pihole
+      mount-check-12tb-c:
+        condition: service_healthy
+      pihole:
+        condition: service_started
     restart: unless-stopped
     networks:
       - proxy
@@ -1817,8 +1908,12 @@ services:
       - "traefik.http.services.picoshare.loadbalancer.server.port=4001"
       - "com.centurylinklabs.watchtower.enable=true"
     depends_on:
-      - pihole
-      - traefik
+      mount-check-12tb-d:
+        condition: service_healthy
+      pihole:
+        condition: service_started
+      traefik:
+        condition: service_started
 
 
 
@@ -1897,6 +1992,8 @@ services:
     container_name: transmission
     network_mode: service:gluetun
     depends_on:
+      mount-check-12tb-d:
+        condition: service_healthy
       gluetun:
         condition: service_healthy
     environment:
@@ -1937,6 +2034,8 @@ services:
     container_name: amule
     network_mode: service:gluetun
     depends_on:
+      mount-check-12tb-d:
+        condition: service_healthy
       gluetun:
         condition: service_healthy
     environment:
