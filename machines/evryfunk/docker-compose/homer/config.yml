@@ -121,6 +121,12 @@ services:
         tag: "recettes"
         url: "http://evryfunk.home:9925"
         target: "_blank" # optional html tag target attribute
+      - name: "Tandoor"
+        logo: "https://cdn.jsdelivr.net/gh/homarr-labs/dashboard-icons/png/tandoor-recipes.png"
+        subtitle: "Tandoor - Recettes PDF"
+        tag: "recettes"
+        url: "http://evryfunk.home:1141"
+        target: "_blank" # optional html tag target attribute
 
 
 
