@@ -7,9 +7,47 @@ networks:
     ipam:
       config:
         - subnet: $DOCKER_SUBNET_1
+# Common definition of the per-disk mount checkers (mount-check-*).
+x-mount-check: &mount-check
+  image: busybox:latest
+  volumes:
+    - /proc:/host-proc:ro
+  command: ["sh", "-c", "while true; do sleep 30; done"]
+  healthcheck: &mount-check-health
+    interval: 5s
+    timeout: 2s
+    retries: 3
+    start_period: 2s
+
+# Common settings for every bind mount from a data disk.
+# create_host_path: false = the container won't start if the folder is missing (disk not mounted).
+# For a new HDD mount, use it like this and add the disk's mount-check-* to the container's depends_on:
+#   - <<: *hdd
+#     source: $SOME_PATH
+#     target: /somewhere
+#     read_only: true   # optional
+x-hdd: &hdd
+  type: bind
+  bind:
+    create_host_path: false
+
 services:
+  # One checker per data disk: healthy only while that disk is really mounted.
+  # A container using a disk must list its checker under depends_on (condition: service_healthy).
+  mount-check-4tb-1:
+    <<: *mount-check
+    container_name: mount-check-4tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/efunk_4tb_1 ' /host-proc/1/mountinfo"]
+  mount-check-6tb-1:
+    <<: *mount-check
+    container_name: mount-check-6tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/efunk_6tb_1 ' /host-proc/1/mountinfo"]
   traefik:
-    image: traefik:v3.6
+    image: traefik:v3.8
     container_name: traefik
     command:
       - --providers.docker=true
@@ -201,11 +239,16 @@ services:
       - com.centurylinklabs.watchtower.enable=true
     volumes:
       - $DOCKER_CONFIG_PATH/nextcloud:/config
-      - $NEXTCLOUD_DATA_PATH:/data
+      - <<: *hdd
+        source: "$NEXTCLOUD_DATA_PATH"
+        target: "/data"
     ports:
       - 9393:443
     depends_on:
-      - mariadb
+      mount-check-4tb-1:
+        condition: service_healthy
+      mariadb:
+        condition: service_started
     restart: unless-stopped
 
   immich-kiosk:
@@ -233,6 +276,9 @@ services:
       start_period: 10s
 
   aerofoil:
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
     container_name: aerofoil
     image: luketanti/aerofoil:latest
     environment:
@@ -250,13 +296,18 @@ services:
       - MEDIA_INDEX_TTL_S=none
     restart: unless-stopped
     volumes:
-      - $SWITCH_PATH:/games
+      - <<: *hdd
+        source: "$SWITCH_PATH"
+        target: "/games"
       - $DOCKER_CONFIG_PATH/aerofoil:/app/config
       - $DOCKER_CONFIG_PATH/aerofoil_data:/app/data
     ports:
       - "8465:8465"
 
   jellyfin:
+    depends_on:
+      mount-check-6tb-1:
+        condition: service_healthy
     image: linuxserver/jellyfin
     container_name: jellyfin
     environment:
@@ -268,8 +319,14 @@ services:
       - WATCHTOWER_CLEANUP=true
     volumes:
       - $DOCKER_CONFIG_PATH/jellyfin:/config
-      - $MOVIES_FR_PATH:/data/movies_french:ro
-      - $SHOWS_PATH:/data/shows:ro
+      - <<: *hdd
+        source: "$MOVIES_FR_PATH"
+        target: "/data/movies_french"
+        read_only: true
+      - <<: *hdd
+        source: "$SHOWS_PATH"
+        target: "/data/shows"
+        read_only: true
       - /dev/dri:/dev/dri #optional
     ports:
       - 8096:8096 #http
@@ -283,6 +340,9 @@ services:
       com.centurylinklabs.watchtower.enable: true
   #
   rsync-server:
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
     image: lscr.io/linuxserver/openssh-server:latest
     container_name: rsync-server
     environment:
@@ -295,12 +355,26 @@ services:
       SUDO_ACCESS: "false"
     volumes:
       - $HOME/.ssh/id_rsa.pub:/pubkeys/id_rsa.pub:ro
-      - $PICTURES_PATH:/data/pictures:ro
-      - $IMMICH_PATH:/data/immich:ro
+      - <<: *hdd
+        source: "$PICTURES_PATH"
+        target: "/data/pictures"
+        read_only: true
+      - <<: *hdd
+        source: "$IMMICH_PATH"
+        target: "/data/immich"
+        read_only: true
       - $DOCKER_CONFIG_PATH:/data/docker:ro
-      - $NEXTCLOUD_DATA_PATH:/data/nextcloud:ro
-      - $TORRENT_PATH/PS4:/data/torrent_ps4:ro
-      - /media/efunk_4tb_1/lingodiary/:/data/lingodiary/
+      - <<: *hdd
+        source: "$NEXTCLOUD_DATA_PATH"
+        target: "/data/nextcloud"
+        read_only: true
+      - <<: *hdd
+        source: "$TORRENT_PATH/PS4"
+        target: "/data/torrent_ps4"
+        read_only: true
+      - <<: *hdd
+        source: "/media/efunk_4tb_1/lingodiary/"
+        target: "/data/lingodiary"
     ports:
       #- "873:873" #uncomment if want to use rsyncd
       - "9000:2222"
@@ -330,6 +404,11 @@ services:
     restart: unless-stopped
   ####################
   samba:
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
+      mount-check-6tb-1:
+        condition: service_healthy
     image: crazymax/samba:latest
     container_name: samba
     environment:
@@ -340,9 +419,15 @@ services:
     ports:
       - "445:445/tcp"
     volumes:
-      - $SHARE_PATH:/share6
-      - $PICTURES_PATH:/share5
-      - $MOVIES_PATH:/share4
+      - <<: *hdd
+        source: "$SHARE_PATH"
+        target: "/share6"
+      - <<: *hdd
+        source: "$PICTURES_PATH"
+        target: "/share5"
+      - <<: *hdd
+        source: "$MOVIES_PATH"
+        target: "/share4"
     configs:
       - source: samba_config
         target: /config.yml
@@ -378,7 +463,9 @@ services:
       #- RUN_OPTS=run options here #optional
     volumes:
       - $DOCKER_CONFIG_PATH/jackett:/config
-      - $TORRENT_PATH:/downloads
+      - <<: *hdd
+        source: "$TORRENT_PATH"
+        target: "/downloads"
     ports:
       - 9117:9117
     dns:
@@ -386,8 +473,12 @@ services:
     networks:
       - frontend
     depends_on:
-      - pihole_v6
-      - flaresolverr
+      mount-check-4tb-1:
+        condition: service_healthy
+      pihole_v6:
+        condition: service_started
+      flaresolverr:
+        condition: service_started
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: true
@@ -518,6 +609,8 @@ services:
     container_name: transmission
     network_mode: service:gluetun
     depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
       gluetun:
         condition: service_healthy
     environment:
@@ -527,10 +620,18 @@ services:
       - DOCKER_MODS=linuxserver/mods:transmission-trguing
     # ports are published by gluetun
     volumes:
-      - $TORRENT_PATH/downloads:/downloads
-      - $TORRENT_PATH/data:/data
-      - $TORRENT_PATH/config:/config
-      - $TORRENT_PATH/watch:/watch
+      - <<: *hdd
+        source: "$TORRENT_PATH/downloads"
+        target: "/downloads"
+      - <<: *hdd
+        source: "$TORRENT_PATH/data"
+        target: "/data"
+      - <<: *hdd
+        source: "$TORRENT_PATH/config"
+        target: "/config"
+      - <<: *hdd
+        source: "$TORRENT_PATH/watch"
+        target: "/watch"
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: false
@@ -846,7 +947,9 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - $TUBEARCHIVIST_PATH:/youtube
+      - <<: *hdd
+        source: "$TUBEARCHIVIST_PATH"
+        target: "/youtube"
       - $DOCKER_CONFIG_PATH/tubearchivist/cache:/cache
     environment:
       - ES_URL=http://archivist-es:9200
@@ -863,8 +966,12 @@ services:
       retries: 3
       start_period: 30s
     depends_on:
-      - archivist-es
-      - archivist-redis
+      mount-check-6tb-1:
+        condition: service_healthy
+      archivist-es:
+        condition: service_started
+      archivist-redis:
+        condition: service_started
     networks:
       - default
       - proxy
@@ -917,6 +1024,11 @@ services:
       com.centurylinklabs.watchtower.enable: false
 
   filebrowserquantum:
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
+      mount-check-6tb-1:
+        condition: service_healthy
     image: gtstef/filebrowser:latest
     container_name: filebrowserquantum
     environment:
@@ -929,12 +1041,26 @@ services:
     volumes:
       - $DOCKER_CONFIG_PATH/filebrowserquantum/data:/data
       - ./filebrowser/config.yaml:/config/config.yaml:ro
-      - $MOVIES_PATH:/srv/media/movies:ro
-      - $PICTURES_PATH:/srv/media/pictures:ro
-      - $TORRENT_PATH:/srv/media/torrent:ro
-      - $SHARE_PATH:/srv/media/share
+      - <<: *hdd
+        source: "$MOVIES_PATH"
+        target: "/srv/media/movies"
+        read_only: true
+      - <<: *hdd
+        source: "$PICTURES_PATH"
+        target: "/srv/media/pictures"
+        read_only: true
+      - <<: *hdd
+        source: "$TORRENT_PATH"
+        target: "/srv/media/torrent"
+        read_only: true
+      - <<: *hdd
+        source: "$SHARE_PATH"
+        target: "/srv/media/share"
 
   copyparty:
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
     image: copyparty/ac:latest
     container_name: copyparty
     user: "${PUID_USER}:${PGID_USER}"
@@ -946,7 +1072,9 @@ services:
     volumes:
       - ./copyparty/cfg:/cfg:ro
       - $DOCKER_CONFIG_PATH/copyparty/hist:/hist
-      - $SHARE_PATH/copyparty:/w/share
+      - <<: *hdd
+        source: "$SHARE_PATH/copyparty"
+        target: "/w/share"
     restart: unless-stopped
  
   scrutiny:
@@ -973,6 +1101,9 @@ services:
       com.centurylinklabs.watchtower.enable: true
 
   lingodiary:
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
     container_name: lingodiary
     image: lozzaroo/lingodiary
     ports:
@@ -982,7 +1113,9 @@ services:
       # - /media/efunk_4tb_1/lingodiary/laurent/:/data/laurent/
       # - /media/efunk_4tb_1/lingodiary/johanne/:/data/johanne/
       # - /media/efunk_4tb_1/lingodiary/claudine/:/data/claudine/
-      - /media/efunk_4tb_1/lingodiary/:/data/
+      - <<: *hdd
+        source: "/media/efunk_4tb_1/lingodiary/"
+        target: "/data"
     environment:
       # CONFIG_PATH: /app/.config/lingoDiary/config.yaml # Update path to reflect /app location
       SECRET_KEY: "4dea2020568dca5f8ad784e3110283fcf82f87c50c12f47b9a56ae95f572b0d2" # python -c "import secrets; print(secrets.token_hex(32))"

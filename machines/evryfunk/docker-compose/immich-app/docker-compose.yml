@@ -8,7 +8,39 @@
 
 name: immich
 
+# Common definition of the per-disk mount checkers (mount-check-*).
+x-mount-check: &mount-check
+  image: busybox:latest
+  volumes:
+    - /proc:/host-proc:ro
+  command: ["sh", "-c", "while true; do sleep 30; done"]
+  healthcheck: &mount-check-health
+    interval: 5s
+    timeout: 2s
+    retries: 3
+    start_period: 2s
+
+# Common settings for every bind mount from a data disk.
+# create_host_path: false = the container won't start if the folder is missing (disk not mounted).
+# For a new HDD mount, use it like this and add the disk's mount-check-* to the container's depends_on:
+#   - <<: *hdd
+#     source: $SOME_PATH
+#     target: /somewhere
+#     read_only: true   # optional
+x-hdd: &hdd
+  type: bind
+  bind:
+    create_host_path: false
+
 services:
+  # One checker per data disk: healthy only while that disk is really mounted.
+  # A container using a disk must list its checker under depends_on (condition: service_healthy).
+  mount-check-immich-4tb-1:
+    <<: *mount-check
+    container_name: mount-check-immich-4tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/efunk_4tb_1 ' /host-proc/1/mountinfo"]
   immich-server:
     container_name: immich_server
     image: ghcr.io/immich-app/immich-server:${IMMICH_VERSION:-release}
@@ -17,17 +49,29 @@ services:
     #   service: cpu # set to one of [nvenc, quicksync, rkmpp, vaapi, vaapi-wsl] for accelerated transcoding
     volumes:
       # Do not edit the next line. If you want to change the media storage location on your system, edit the value of UPLOAD_LOCATION in the .env file
-      - ${UPLOAD_LOCATION}:/usr/src/app/upload
-      - $EXTERNAL_LIBRARY_LOCATION_LAURENT:/media/external_lib_laurent/Export:ro
-      - $EXTERNAL_LIBRARY_LOCATION_MAMAN:/media/external_lib_maman:ro
+      - <<: *hdd
+        source: "${UPLOAD_LOCATION}"
+        target: "/usr/src/app/upload"
+      - <<: *hdd
+        source: "$EXTERNAL_LIBRARY_LOCATION_LAURENT"
+        target: "/media/external_lib_laurent/Export"
+        read_only: true
+      - <<: *hdd
+        source: "$EXTERNAL_LIBRARY_LOCATION_MAMAN"
+        target: "/media/external_lib_maman"
+        read_only: true
       - /etc/localtime:/etc/localtime:ro
     env_file:
       - .env
     ports:
       - 2283:2283
     depends_on:
-      - redis
-      - database
+      mount-check-immich-4tb-1:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      database:
+        condition: service_started
     restart: always
     healthcheck:
       disable: false
