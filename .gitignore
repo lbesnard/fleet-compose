@@ -1,3 +1,5 @@
+postgres/
+postgres.new/
 # plaintext secrets are listed below by `./fleet encrypt`; only *.vault is committed
 .vault-pass
 *.retry
