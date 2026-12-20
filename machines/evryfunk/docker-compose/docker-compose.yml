@@ -1011,11 +1011,20 @@ services:
       - $DOCKER_CONFIG_PATH/cookshelf/data:/data
       # Covers and photo books assembled into PDFs. Safe to delete.
       - $DOCKER_CONFIG_PATH/cookshelf/cache:/cache
-    # Routed by traefik/dynamic_tls.yml via this published port (same as tandoor).
+    # Direct access (http://evryfunk.home:8085, the homer link) and https through traefik below.
     ports:
       - 8085:8085
+    networks:
+      - default
+      - proxy
     labels:
       com.centurylinklabs.watchtower.enable: true
+      traefik.enable: true
+      traefik.docker.network: proxy
+      traefik.http.routers.cookshelf.rule: Host(`cookshelf.${SERVER_DOMAIN}.lan`) || Host(`cookshelf.${SERVER_DOMAIN}.home`) || Host(`cookshelf.${SERVER_DOMAIN}.local`) || Host(`cookshelf.${TRAEFIK_DUCKDNS_DOMAIN}.duckdns.org`)
+      traefik.http.routers.cookshelf.entrypoints: websecure
+      traefik.http.routers.cookshelf.tls: true
+      traefik.http.services.cookshelf.loadbalancer.server.port: 8085
 
   tubearchivist:
     image: bbilly1/tubearchivist:latest
