@@ -143,6 +143,12 @@ sections:
         url: https://tandoor.funkyevryfunk.duckdns.org
         tags: [app]
 
+      - title: CookShelf
+        description: Cookbooks (PDF), search & bookmarks
+        icon: https://raw.githubusercontent.com/lbesnard/cookshelf/main/docs/icon.svg
+        url: https://cookshelf.funkyevryfunk.duckdns.org
+        tags: [app]
+
       - title: LingoDiary
         description: Language learning
         icon: https://lingodiary.funkyevryfunk.duckdns.org/static/icon_reduced.png

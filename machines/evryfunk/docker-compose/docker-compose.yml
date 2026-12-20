@@ -985,6 +985,51 @@ services:
     labels:
       com.centurylinklabs.watchtower.enable: true
 
+  # CookShelf: the cookbook PDFs of the Nextcloud "cuisine" folder (the same one Tandoor reads),
+  # with search inside the books, bookmarks, offline reading and OCR for scanned books.
+  # Needs in .env.vault: COOKSHELF_ADMIN_USER and COOKSHELF_ADMIN_PASSWORD (min 8 characters). They create the
+  # admin account on the first start and are ignored once any account exists (change a password later with
+  # `docker exec -it cookshelf cookshelf user <name>`; add users the same way).
+  # Once, before the first start (the container runs as 1000):
+  #   sudo mkdir -p /opt/docker_config/cookshelf/{data,cache} && sudo chown -R 1000:1000 /opt/docker_config/cookshelf
+  cookshelf:
+    image: ghcr.io/lbesnard/cookshelf:latest
+    container_name: cookshelf
+    restart: always
+    user: "${PUID_USER}:${PGID_USER}"
+    depends_on:
+      mount-check-4tb-1:
+        condition: service_healthy
+    environment:
+      TZ: $TZ
+      COOKSHELF_BEHIND_PROXY: "1"
+      COOKSHELF_ADMIN_USER: $COOKSHELF_ADMIN_USER
+      COOKSHELF_ADMIN_PASSWORD: $COOKSHELF_ADMIN_PASSWORD
+    volumes:
+      # Same folder as Tandoor. Read-only: CookShelf never changes your files.
+      - <<: *hdd
+        source: "$NEXTCLOUD_DATA_PATH/claudine/files/cuisine"
+        target: /library
+        read_only: true
+      # Accounts, favourites, bookmarks, search index. Back this up.
+      - $DOCKER_CONFIG_PATH/cookshelf/data:/data
+      # Covers and photo books assembled into PDFs. Safe to delete.
+      - $DOCKER_CONFIG_PATH/cookshelf/cache:/cache
+    # Direct access (http://evryfunk.home:8085, the homer link) and https through traefik below.
+    ports:
+      - 8085:8085
+    networks:
+      - default
+      - proxy
+    labels:
+      com.centurylinklabs.watchtower.enable: true
+      traefik.enable: true
+      traefik.docker.network: proxy
+      traefik.http.routers.cookshelf.rule: Host(`cookshelf.${SERVER_DOMAIN}.lan`) || Host(`cookshelf.${SERVER_DOMAIN}.home`) || Host(`cookshelf.${SERVER_DOMAIN}.local`) || Host(`cookshelf.${TRAEFIK_DUCKDNS_DOMAIN}.duckdns.org`)
+      traefik.http.routers.cookshelf.entrypoints: websecure
+      traefik.http.routers.cookshelf.tls: true
+      traefik.http.services.cookshelf.loadbalancer.server.port: 8085
+
   tubearchivist:
     image: bbilly1/tubearchivist:latest
     container_name: tubearchivist
