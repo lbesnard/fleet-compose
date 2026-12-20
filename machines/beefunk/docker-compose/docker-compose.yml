@@ -1887,7 +1887,7 @@ services:
       - <<: *hdd
         source: "$PICTURES_PATH/darktable_docker_config"
         target: "/config"
-      # custom init: fetches darktable-store styles into /config/darktable-styles-import
+      # custom init: runs darktable-store-sync (styles auto-imported, presets, themes, lua-scripts)
       - ./darktable/custom-cont-init.d:/custom-cont-init.d:ro
       - ./darktable/store:/opt/darktable-store:ro
     shm_size: "6gb"
