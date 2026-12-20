@@ -77,6 +77,12 @@ http:
       tls: {}
       service: tandoor
 
+    cookshelf:
+      rule: "Host(`cookshelf.evryfunk.lan`) || Host(`cookshelf.evryfunk.home`) || Host(`cookshelf.evryfunk.local`) || Host(`cookshelf.funkyevryfunk.duckdns.org`)"
+      entryPoints: ["websecure"]
+      tls: {}
+      service: cookshelf
+
     filebrowser:
       rule: "Host(`filebrowser.evryfunk.lan`) || Host(`filebrowser.evryfunk.home`) || Host(`filebrowser.evryfunk.local`) || Host(`filebrowser.funkyevryfunk.duckdns.org`)"
       entryPoints: ["websecure"]
@@ -224,6 +230,10 @@ http:
       loadBalancer:
         servers:
           - url: "http://host.docker.internal:1141"
+    cookshelf:
+      loadBalancer:
+        servers:
+          - url: "http://host.docker.internal:8085"
     filebrowser:
       loadBalancer:
         servers:

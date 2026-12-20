@@ -127,6 +127,12 @@ services:
         tag: "recettes"
         url: "http://evryfunk.home:1141"
         target: "_blank" # optional html tag target attribute
+      - name: "CookShelf"
+        logo: "https://raw.githubusercontent.com/lbesnard/cookshelf/main/docs/icon.svg"
+        subtitle: "CookShelf - Livres de cuisine PDF"
+        tag: "recettes"
+        url: "http://evryfunk.home:8085"
+        target: "_blank" # optional html tag target attribute
 
 
 
