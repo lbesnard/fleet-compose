@@ -644,6 +644,30 @@ services:
       - "traefik.http.routers.telegram.tls=true"
       - "traefik.http.services.telegram.loadbalancer.server.port=3000"
 
+  # Forward a Telegram message to the bot and its file is saved next to the
+  # Telegram Desktop downloads. Outbound only: no port or traefik route needed.
+  telethon-downloader:
+    depends_on:
+      mount-check-12tb-a:
+        condition: service_healthy
+    image: jsavargas/telethon_downloader:latest
+    container_name: telethon-downloader
+    environment:
+      - PUID=${PUID_USER}
+      - PGID=${PGID_USER}
+      - TZ=$TZ
+      - TG_API_ID=$TG_API_ID
+      - TG_API_HASH=$TG_API_HASH
+      - TG_BOT_TOKEN=$TG_BOT_TOKEN
+      # Only these Telegram user IDs may use the bot (comma separated)
+      - TG_AUTHORIZED_USER_ID=$TG_AUTHORIZED_USER_ID
+    volumes:
+      - $DOCKER_CONFIG_PATH/telethon-downloader:/config
+      - <<: *hdd
+        source: "$TELEGRAM_DOWNLOAD_PATH"
+        target: /download
+    restart: unless-stopped
+
   ###################
   mariadb:
     image: lscr.io/linuxserver/mariadb
