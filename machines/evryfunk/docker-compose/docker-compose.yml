@@ -974,23 +974,16 @@ services:
     volumes:
       - staticfiles_tandoor:/opt/recipes/staticfiles
       - $DOCKER_CONFIG_PATH/tandoor/mediafiles:/opt/recipes/mediafiles
-      # TODO: replace CHANGE_ME_USER (and Recipes if the folder is named differently) with the real Nextcloud
-      # user / folder holding the PDFs. Read-only: Tandoor only links the files, it never changes them.
+      # Nextcloud folder holding the recipe PDFs. Read-only: Tandoor only links the files, it never changes them.
       - <<: *hdd
-        source: "$NEXTCLOUD_DATA_PATH/CHANGE_ME_USER/files/Recipes"
+        source: "$NEXTCLOUD_DATA_PATH/claudine/files/cuisine"
         target: /opt/recipes/externalfiles
         read_only: true
+    # Routed by traefik/dynamic_tls.yml via this published port (same as mealie).
     ports:
       - 1141:80
-    networks:
-      - default
-      - proxy
     labels:
       com.centurylinklabs.watchtower.enable: true
-      traefik.enable: "true"
-      traefik.http.routers.tandoor.entrypoints: websecure
-      traefik.http.routers.tandoor.tls: "true"
-      traefik.http.services.tandoor.loadbalancer.server.port: "80"
 
   tubearchivist:
     image: bbilly1/tubearchivist:latest
