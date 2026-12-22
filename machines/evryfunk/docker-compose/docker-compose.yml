@@ -689,6 +689,36 @@ services:
       - pihole_v6
       - traefik
 
+  # OliveTin: big friendly "Éteindre / Redémarrer le serveur" buttons, embedded in dashy. LAN/VPN only, like everything else.
+  # Unprivileged, read-only; it only holds an SSH key that the host restricts to poweroff/reboot (see olivetin/setup-host.sh,
+  # run it once on the host before first start).
+  olivetin:
+    image: jamesread/olivetin:latest
+    container_name: olivetin
+    restart: unless-stopped
+    user: "${PUID_USER}:${PGID_USER}"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: $TZ
+    volumes:
+      - ./olivetin/config.yaml:/config/config.yaml:ro
+      - $DOCKER_CONFIG_PATH/olivetin/ssh:/ssh
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.olivetin.rule=Host(`olivetin.${SERVER_DOMAIN}.lan`) || Host(`olivetin.${SERVER_DOMAIN}.home`) || Host(`olivetin.${SERVER_DOMAIN}.local`) || Host(`olivetin.${TRAEFIK_DUCKDNS_DOMAIN}.duckdns.org`)"
+      - "traefik.http.routers.olivetin.entrypoints=websecure"
+      - "traefik.http.routers.olivetin.tls=true"
+      - "traefik.http.services.olivetin.loadbalancer.server.port=1337"
+
   glances:
     image: nicolargo/glances:latest-full
     container_name: glances
