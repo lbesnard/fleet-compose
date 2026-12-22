@@ -10,6 +10,13 @@ checkForUpdates: false
 defaultPopupOnStart: ""
 
 actions:
+  - title: "Démarrer les disques et relancer les services"
+    icon: "<iconify-icon icon='mdi:harddisk'></iconify-icon>"
+    shell: >-
+      ssh -i /ssh/id_ed25519 -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=accept-new
+      -o BatchMode=yes -o ConnectTimeout=5 olivetin-ctl@host.docker.internal mount-disks
+    timeout: 60
+
   - title: "Éteindre le serveur"
     icon: "<iconify-icon icon='mdi:power'></iconify-icon>"
     shell: >-
