@@ -149,6 +149,12 @@ sections:
         url: https://cookshelf.funkyevryfunk.duckdns.org
         tags: [app]
 
+      - title: Éteindre le serveur
+        description: Boutons éteindre / redémarrer
+        icon: fas fa-power-off
+        url: https://olivetin.funkyevryfunk.duckdns.org
+        tags: [admin]
+
       - title: LingoDiary
         description: Language learning
         icon: https://lingodiary.funkyevryfunk.duckdns.org/static/icon_reduced.png

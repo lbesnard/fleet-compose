@@ -1,0 +1,33 @@
+# OliveTin - server power buttons for evryfunk (LAN / VPN only, routed by traefik).
+# Actions are fixed commands with no user-supplied arguments (only a confirmation tick box), so there is
+# nothing to inject into. They SSH to the host as `olivetin-ctl`, whose key is locked to ONE command in
+# authorized_keys (see setup-host.sh). A compromised OliveTin can therefore only power the server off.
+logLevel: "INFO"
+pageTitle: "Serveur Evryfunk"
+showFooter: false
+showNavigation: false
+checkForUpdates: false
+defaultPopupOnStart: ""
+
+actions:
+  - title: "Éteindre le serveur"
+    icon: "<iconify-icon icon='mdi:power'></iconify-icon>"
+    shell: >-
+      ssh -i /ssh/id_ed25519 -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=accept-new
+      -o BatchMode=yes -o ConnectTimeout=5 olivetin-ctl@host.docker.internal poweroff
+    timeout: 20
+    arguments:
+      - name: confirm
+        title: "Je veux vraiment éteindre le serveur (films, musique, photos et cloud ne seront plus disponibles)"
+        type: confirmation
+
+  - title: "Redémarrer le serveur"
+    icon: "<iconify-icon icon='mdi:restart'></iconify-icon>"
+    shell: >-
+      ssh -i /ssh/id_ed25519 -o UserKnownHostsFile=/ssh/known_hosts -o StrictHostKeyChecking=accept-new
+      -o BatchMode=yes -o ConnectTimeout=5 olivetin-ctl@host.docker.internal reboot
+    timeout: 20
+    arguments:
+      - name: confirm
+        title: "Je veux vraiment redémarrer le serveur (il sera de retour dans quelques minutes)"
+        type: confirmation
