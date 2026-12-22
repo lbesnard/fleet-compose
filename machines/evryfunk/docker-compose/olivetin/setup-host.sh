@@ -8,7 +8,8 @@ CONF="${DOCKER_CONFIG_PATH:-/opt/docker_config}/olivetin"
 PUID_USER="${PUID_USER:-1000}"; PGID_USER="${PGID_USER:-1000}"
 
 id olivetin-ctl >/dev/null 2>&1 || useradd --system --create-home --shell /bin/sh --home-dir /var/lib/olivetin-ctl olivetin-ctl
-passwd -l olivetin-ctl >/dev/null
+# '*' = no valid password, but NOT "locked" (sshd with UsePAM no refuses locked accounts even for key logins)
+usermod -p '*' olivetin-ctl
 
 mkdir -p "$CONF/ssh"
 [ -f "$CONF/ssh/id_ed25519" ] || ssh-keygen -q -t ed25519 -N "" -C olivetin -f "$CONF/ssh/id_ed25519"
