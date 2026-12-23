@@ -1755,6 +1755,7 @@ services:
   # (traefik/dynamic_tls.yml, service immich-remote) points here instead of
   # straight at evryfunk; photos/thumbnails/videos are kept on local disk,
   # everything else passes through. See immich-cache/nginx.conf.
+  # Cache is stored in $DOCKER_CONFIG_PATH/immich-cache/cache (once: sudo mkdir -p there).
   # Purge the cache (e.g. after bulk edits / regenerated thumbnails):
   #   docker compose exec immich-cache sh -c 'rm -rf /var/cache/nginx/immich/*'
   immich-cache:
@@ -1765,7 +1766,8 @@ services:
       - 1.1.1.1
     volumes:
       - ./immich-cache/nginx.conf:/etc/nginx/nginx.conf:ro
-      - immich_cache:/var/cache/nginx
+      # Bind mount (was the named volume immich_cache). Size cap: max_size in immich-cache/nginx.conf.
+      - $DOCKER_CONFIG_PATH/immich-cache/cache:/var/cache/nginx
     networks:
       - proxy
     restart: unless-stopped
@@ -1793,6 +1795,8 @@ services:
       # via traefik -> immich-cache, same path as the clients
       IMMICH_URL: "https://immich.${DUCKDNS_DOMAIN}.duckdns.org"
       WARM_INTERVAL: "21600"   # every 6h
+      # Newest videos first, up to this many bytes (35 GiB): the nginx cache is capped at 50g and is shared with photos/thumbnails.
+      WARM_MAX_BYTES: "37580963840"
     volumes:
       - ./immich-cache/warm.sh:/warm.sh:ro
     networks:
@@ -2269,7 +2273,6 @@ secrets:
   samba_password:
     environment: SAMBA_PASSWORD
 volumes:
-  immich_cache:   # local disk, not NFS
   # netdatalib:
   # netdatacache:
   moode_mnt_nfs:
