@@ -1147,6 +1147,7 @@ services:
       com.centurylinklabs.watchtower.enable: false
 
   filebrowserquantum:
+    restart: unless-stopped
     depends_on:
       mount-check-4tb-1:
         condition: service_healthy
