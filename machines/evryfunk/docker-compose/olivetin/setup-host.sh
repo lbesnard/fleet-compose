@@ -31,6 +31,9 @@ chmod 755 /usr/local/bin/olivetin-power
 
 # Mounts the (noauto in /etc/fstab) data disks, checks them, then restarts the compose stack in the background.
 # Root-owned and takes no input. Keep it in /usr/local/bin, never in the (user-writable) repo.
+# Services using network_mode: service:<vpn container>. They race their VPN container when everything restarts at once,
+# so they are restarted again once it is up. Keep in sync with docker-compose.yml.
+NETDEPS="${NETDEPS:-transmission flaresolverr-fr}"
 COMPOSE_DIR="${COMPOSE_DIR:-/home/lbesnard/github_repo/fleet-compose/machines/evryfunk/docker-compose}"
 cat > /usr/local/bin/olivetin-mount-disks <<MOUNT
 #!/bin/bash
@@ -45,7 +48,7 @@ if [ "\$fail" -ne 0 ]; then echo "Un disque n'est pas monté: les services ne so
 cd "$COMPOSE_DIR" || exit 1
 # Everything except olivetin itself (restarting it would kill this very job's output). Detached so a traefik restart can't cut it.
 systemd-run --quiet --unit="olivetin-restart-\$(date +%s)" --no-block /bin/bash -c \
-  'cd "$COMPOSE_DIR" && docker compose config --services | grep -vx olivetin | xargs docker compose restart'
+  'cd "$COMPOSE_DIR" && docker compose config --services | grep -vx olivetin | xargs docker compose restart; sleep 20; docker compose restart $NETDEPS; docker compose start'
 echo "Disques montés. Les services redémarrent: patienter 2 à 3 minutes."
 MOUNT
 chmod 755 /usr/local/bin/olivetin-mount-disks
