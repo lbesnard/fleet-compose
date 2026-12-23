@@ -1795,6 +1795,8 @@ services:
       # via traefik -> immich-cache, same path as the clients
       IMMICH_URL: "https://immich.${DUCKDNS_DOMAIN}.duckdns.org"
       WARM_INTERVAL: "21600"   # every 6h
+      # Newest videos first, up to this many bytes (35 GiB): the nginx cache is capped at 50g and is shared with photos/thumbnails.
+      WARM_MAX_BYTES: "37580963840"
     volumes:
       - ./immich-cache/warm.sh:/warm.sh:ro
     networks:
