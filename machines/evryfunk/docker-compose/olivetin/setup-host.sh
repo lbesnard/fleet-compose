@@ -42,12 +42,30 @@ for d in \$DISKS; do
   if mount "\$d" 2>&1 && mountpoint -q "\$d"; then echo "OK (monté): \$d"; else echo "ERREUR: impossible de monter \$d" >&2; fail=1; fi
 done
 if [ "\$fail" -ne 0 ]; then echo "Un disque n'est pas monté: les services ne sont PAS démarrés. Contacter Laurent." >&2; exit 1; fi
-# Nothing is restarted: containers with a restart policy retry by themselves once their disk folder exists; this just
+# Containers with a restart policy retry by themselves once their disk folder exists; this just
 # starts, right now, any container that is stopped (both compose projects). Running ones are left alone.
 for dir in "$COMPOSE_DIR" "$COMPOSE_DIR/immich-app"; do
   ( cd "\$dir" && docker compose start >/dev/null 2>&1 ) || echo "Avertissement: démarrage incomplet dans \$dir" >&2
 done
 sleep 5
+# Safety net: a container that started while a disk was unmounted may be bound to the empty folder underneath (it keeps
+# that view after the disk is mounted). Detect it by comparing the device of each /media bind source on the host with the
+# device of the same bind as seen inside the container (/proc/PID/root), and restart those containers only.
+stale=""
+for c in \$(docker ps -q); do
+  pid=\$(docker inspect -f '{{.State.Pid}}' "\$c")
+  [ "\$pid" -gt 0 ] 2>/dev/null || continue
+  while read -r src dst; do
+    case "\$src" in /media/efunk_*) ;; *) continue ;; esac
+    a=\$(stat -c %d "\$src" 2>/dev/null) || continue
+    b=\$(stat -c %d "/proc/\$pid/root\$dst" 2>/dev/null) || b=""
+    if [ "\$a" != "\$b" ]; then stale="\$stale \$(docker inspect -f '{{.Name}}' "\$c" | tr -d /)"; break; fi
+  done < <(docker inspect -f '{{range .Mounts}}{{if eq .Type "bind"}}{{.Source}} {{.Destination}}{{println}}{{end}}{{end}}' "\$c")
+done
+if [ -n "\$stale" ]; then
+  echo "Services liés à un ancien dossier vide, redémarrage:\$stale"
+  docker restart \$stale >/dev/null 2>&1 || echo "Avertissement: redémarrage incomplet" >&2
+fi
 down=\$(docker ps -a --filter status=exited --filter status=created --filter status=restarting --format '{{.Names}}' | tr '\\n' ' ')
 echo "Disques montés."
 if [ -n "\$down" ]; then echo "Services pas encore démarrés (peuvent mettre 1 à 2 minutes): \$down"; else echo "Tous les services sont démarrés."; fi
