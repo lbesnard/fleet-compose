@@ -1,5 +1,46 @@
+# Common definition of the per-disk mount checkers (mount-check-*).
+x-mount-check: &mount-check
+  image: busybox:latest
+  volumes:
+    - /proc:/host-proc:ro
+  command: ["sh", "-c", "while true; do sleep 30; done"]
+  healthcheck: &mount-check-health
+    interval: 5s
+    timeout: 2s
+    retries: 3
+    start_period: 2s
+
+# Common settings for every bind mount from a data disk.
+# create_host_path: false = the container won't start if the folder is missing (disk not mounted).
+# For a new HDD mount, use it like this and add the disk's mount-check-* to the container's depends_on:
+#   - <<: *hdd
+#     source: $SOME_PATH
+#     target: /somewhere
+#     read_only: true   # optional
+x-hdd: &hdd
+  type: bind
+  bind:
+    create_host_path: false
+
 services:
+  # One checker per data disk: healthy only while that disk is really mounted.
+  # A container using a disk must list its checker under depends_on (condition: service_healthy).
+  mount-check-10tb-1:
+    <<: *mount-check
+    container_name: mount-check-10tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_10tb_1 ' /host-proc/1/mountinfo"]
+  mount-check-12tb-1:
+    <<: *mount-check
+    container_name: mount-check-12tb-1
+    healthcheck:
+      <<: *mount-check-health
+      test: ["CMD-SHELL", "grep -q ' /media/lbesnard/beefunk_12tb_1 ' /host-proc/1/mountinfo"]
   ownfoil:
+    depends_on:
+      mount-check-10tb-1:
+        condition: service_healthy
     container_name: ownfoil
     image: a1ex4/ownfoil:v1
     environment:
@@ -7,7 +48,9 @@ services:
       - PUID=1000
       - PGID=1000
     volumes:
-      - $SWITCH_PATH:/games
+      - <<: *hdd
+        source: "$SWITCH_PATH"
+        target: "/games"
       - $DOCKER_CONFIG_PATH/ownfoil:/app/config
     ports:
       - "8001:80"
@@ -15,6 +58,9 @@ services:
       com.centurylinklabs.watchtower.enable: true
 
   rsync-server:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
     image: lscr.io/linuxserver/openssh-server:latest
     container_name: rsync-server
     environment:
@@ -27,8 +73,14 @@ services:
       SUDO_ACCESS: "false"
     volumes:
       - $HOME/.ssh/id_rsa.pub:/pubkeys/id_rsa.pub:ro
-      - $PICTURES_PATH/Pictures:/data/Pictures:ro
-      - $MUSIC_ROOT_PATH:/data/music:ro
+      - <<: *hdd
+        source: "$PICTURES_PATH/Pictures"
+        target: "/data/Pictures"
+        read_only: true
+      - <<: *hdd
+        source: "$MUSIC_ROOT_PATH"
+        target: "/data/music"
+        read_only: true
     ports:
       #- "873:873" #uncomment if want to use rsyncd
       - "9000:2222"
@@ -36,6 +88,9 @@ services:
 
 
   samba:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
     image: crazymax/samba:latest
     container_name: samba
     environment:
@@ -46,7 +101,9 @@ services:
     ports:
       - "445:445/tcp"
     volumes:
-      - $PICTURES_PATH:/share5
+      - <<: *hdd
+        source: "$PICTURES_PATH"
+        target: "/share5"
     configs:
       - source: samba_config
         target: /config.yml
@@ -75,6 +132,11 @@ services:
       #traefik.http.services.home.loadbalancer.server.port: 80
 #
   filebrowser:
+    depends_on:
+      mount-check-10tb-1:
+        condition: service_healthy
+      mount-check-12tb-1:
+        condition: service_healthy
     image: filebrowser/filebrowser:s6
     container_name: filebrowser
     environment:
@@ -90,18 +152,35 @@ services:
     volumes:
       - $DOCKER_CONFIG_PATH/filebrowser/database:/database
       - $DOCKER_CONFIG_PATH/filebrowser/config:/config
-      - $EBOOKS_AUDIOBOOKS_PATH:/srv/ebooks_audiobooks:ro
-      - $MUSIC_PATH:/srv/music:ro
+      - <<: *hdd
+        source: "$EBOOKS_AUDIOBOOKS_PATH"
+        target: "/srv/ebooks_audiobooks"
+        read_only: true
+      - <<: *hdd
+        source: "$MUSIC_PATH"
+        target: "/srv/music"
+        read_only: true
       # - $MOVIES_PATH:/srv/movies:ro
       # - $TORRENT_PATH:/srv/torrent:ro
-      - $SELF_IMPROVEMENT_PATH:/srv/self_improvement:ro
-      - $GAMES_PATH:/srv/games:ro
-      - $SHARE_PATH:/srv/share
+      - <<: *hdd
+        source: "$SELF_IMPROVEMENT_PATH"
+        target: "/srv/self_improvement"
+        read_only: true
+      - <<: *hdd
+        source: "$GAMES_PATH"
+        target: "/srv/games"
+        read_only: true
+      - <<: *hdd
+        source: "$SHARE_PATH"
+        target: "/srv/share"
     restart: unless-stopped
     labels:
       com.centurylinklabs.watchtower.enable: true
 
   navidrome:
+    depends_on:
+      mount-check-12tb-1:
+        condition: service_healthy
     image: deluan/navidrome
     container_name: navidrome
     user: $PUID_USER:$PGID_USER # should be owner of volumes
@@ -125,7 +204,10 @@ services:
       WATCHTOWER_CLEANUP: "true"
     volumes:
       - $DOCKER_CONFIG_PATH/navidrome:/data
-      - $MUSIC_PATH:/music:ro
+      - <<: *hdd
+        source: "$MUSIC_PATH"
+        target: "/music"
+        read_only: true
     labels:
       com.centurylinklabs.watchtower.enable: true
 #
