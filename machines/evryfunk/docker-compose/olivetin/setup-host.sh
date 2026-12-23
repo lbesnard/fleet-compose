@@ -29,11 +29,8 @@ esac
 WRAP
 chmod 755 /usr/local/bin/olivetin-power
 
-# Mounts the (noauto in /etc/fstab) data disks, checks them, then restarts the compose stack in the background.
+# Mounts the (noauto in /etc/fstab) data disks, checks them, then starts any stopped container.
 # Root-owned and takes no input. Keep it in /usr/local/bin, never in the (user-writable) repo.
-# Services using network_mode: service:<vpn container>. They race their VPN container when everything restarts at once,
-# so they are restarted again once it is up. Keep in sync with docker-compose.yml.
-NETDEPS="${NETDEPS:-transmission flaresolverr-fr}"
 COMPOSE_DIR="${COMPOSE_DIR:-/home/lbesnard/github_repo/fleet-compose/machines/evryfunk/docker-compose}"
 cat > /usr/local/bin/olivetin-mount-disks <<MOUNT
 #!/bin/bash
@@ -44,12 +41,16 @@ for d in \$DISKS; do
   if mountpoint -q "\$d"; then echo "OK (déjà monté): \$d"; continue; fi
   if mount "\$d" 2>&1 && mountpoint -q "\$d"; then echo "OK (monté): \$d"; else echo "ERREUR: impossible de monter \$d" >&2; fail=1; fi
 done
-if [ "\$fail" -ne 0 ]; then echo "Un disque n'est pas monté: les services ne sont PAS redémarrés. Contacter Laurent." >&2; exit 1; fi
-cd "$COMPOSE_DIR" || exit 1
-# Everything except olivetin itself (restarting it would kill this very job's output). Detached so a traefik restart can't cut it.
-systemd-run --quiet --unit="olivetin-restart-\$(date +%s)" --no-block /bin/bash -c \
-  'cd "$COMPOSE_DIR" && docker compose config --services | grep -vx olivetin | xargs docker compose restart; sleep 20; docker compose restart $NETDEPS; docker compose start'
-echo "Disques montés. Les services redémarrent: patienter 2 à 3 minutes."
+if [ "\$fail" -ne 0 ]; then echo "Un disque n'est pas monté: les services ne sont PAS démarrés. Contacter Laurent." >&2; exit 1; fi
+# Nothing is restarted: containers with a restart policy retry by themselves once their disk folder exists; this just
+# starts, right now, any container that is stopped (both compose projects). Running ones are left alone.
+for dir in "$COMPOSE_DIR" "$COMPOSE_DIR/immich-app"; do
+  ( cd "\$dir" && docker compose start >/dev/null 2>&1 ) || echo "Avertissement: démarrage incomplet dans \$dir" >&2
+done
+sleep 5
+down=\$(docker ps -a --filter status=exited --filter status=created --filter status=restarting --format '{{.Names}}' | tr '\\n' ' ')
+echo "Disques montés."
+if [ -n "\$down" ]; then echo "Services pas encore démarrés (peuvent mettre 1 à 2 minutes): \$down"; else echo "Tous les services sont démarrés."; fi
 MOUNT
 chmod 755 /usr/local/bin/olivetin-mount-disks
 
