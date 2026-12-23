@@ -21,6 +21,11 @@ x-mount-check: &mount-check
 
 # Common settings for every bind mount from a data disk.
 # create_host_path: false = the container won't start if the folder is missing (disk not mounted).
+# That only holds if nothing exists under the unmounted mountpoint: a leftover folder on the root disk lets containers
+# start against it, and they keep that empty view after the disk is mounted (Nextcloud: "invalid data directory").
+# So the mountpoints are kept empty and immutable (sudo chattr +i /media/efunk_4tb_1 /media/efunk_6tb_1, done while the
+# disk is unmounted, e.g. via a bind mount of / ). New disk: do the same. The olivetin mount button also restarts any
+# container still bound to an old empty folder.
 # For a new HDD mount, use it like this and add the disk's mount-check-* to the container's depends_on:
 #   - <<: *hdd
 #     source: $SOME_PATH
