@@ -1,5 +1,6 @@
 postgres/
 postgres.new/
+/machines/evryfunk/docker-compose/immich-app/cache/
 # plaintext secrets are listed below by `./fleet encrypt`; only *.vault is committed
 .vault-pass
 *.retry
