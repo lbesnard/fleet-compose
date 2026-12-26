@@ -1234,7 +1234,8 @@ services:
       mount-check-4tb-1:
         condition: service_healthy
     container_name: lingodiary
-    image: lozzaroo/lingodiary
+    image: ghcr.io/lbesnard/lingodiary:latest
+    # image: lozzaroo/lingodiary
     ports:
       - 8084:8084
     volumes:
@@ -1248,6 +1249,7 @@ services:
     environment:
       # CONFIG_PATH: /app/.config/lingoDiary/config.yaml # Update path to reflect /app location
       SECRET_KEY: "4dea2020568dca5f8ad784e3110283fcf82f87c50c12f47b9a56ae95f572b0d2" # python -c "import secrets; print(secrets.token_hex(32))"
+      TRUST_PROXY: "1"
       # CONFIG_ROOT: /app/.config/lingoDiary # Update path to reflect /app location
       # USER_DB_FILE: /app/.config/lingoDiary/users.yaml # users password defined with python -c "import bcrypt; print(bcrypt.hashpw(b'mysecret', bcrypt.gensalt()).decode())"
     user: "1000:1000" # Run container as non-root user
