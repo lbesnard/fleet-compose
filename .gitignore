@@ -13,6 +13,7 @@ postgres.new/
 /machines/beefunk/docker-compose/mpd-dynamic/config/mpd_dynamic-blacklist.txt
 /machines/beefunk/docker-compose/copyparty/cfg/copyparty.conf
 /machines/beefunk/docker-compose/monitoring/docker-compose.yml
+/machines/beefunk/docker-compose/authelia/users.yml
 /machines/brownfunk/docker-compose/.env
 /machines/brownfunk/docker-compose/traefik/acme/acme.json
 /machines/brownfunk/docker-compose/traefik/certs/brownfunk.key
