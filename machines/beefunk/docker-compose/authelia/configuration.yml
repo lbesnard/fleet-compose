@@ -1,0 +1,71 @@
+# Authelia: login page in front of the beefunk apps. How to use it: docs/authelia.md
+# No secret or personal data here (public repo): users are in users.yml and the secrets in .env,
+# both committed only as .vault. /data is $DOCKER_CONFIG_PATH/authelia on the server.
+# After editing this file: docker compose restart authelia
+
+theme: auto
+
+server:
+  address: tcp://:9091/
+
+log:
+  level: info
+
+authentication_backend:
+  # Passwords are changed in users.yml (then ./fleet encrypt), not on the website.
+  password_reset:
+    disable: true
+  password_change:
+    disable: true
+  file:
+    path: /config/users.yml
+    watch: true # picks up edits without a restart
+
+totp:
+  issuer: beefunk # name shown in Aegis
+
+session:
+  cookies:
+    # Only the duckdns.org names work for protected apps. The .lan/.home/.local names have no
+    # entry here, so Authelia refuses them.
+    - domain: funkybeefunk.duckdns.org
+      authelia_url: https://authelia.funkybeefunk.duckdns.org
+      inactivity: 1h
+      expiration: 12h
+      remember_me: 1M
+
+storage:
+  local:
+    path: /data/db.sqlite3
+
+notifier:
+  # One-time codes (asked for when adding a 2FA device) are written here instead of being emailed.
+  filesystem:
+    filename: /data/notification.txt
+
+ntp:
+  disable_failure: true # still start when the internet is down
+
+# Who can open what. The first rule that matches wins; no match = refused.
+# This only opens the door: rights inside an app are still set in the app.
+# Which apps ask Authelia at all: the "middlewares=authelia@docker" labels in docker-compose.yml.
+# one_factor = password. two_factor = password + 2FA code.
+access_control:
+  default_policy: deny
+  rules:
+    # e-readers (OPDS, Kobo sync) cannot show a login page. calibre-web/cwa check these paths themselves.
+    - domain:
+        - calibre-web.funkybeefunk.duckdns.org
+        - cwa.funkybeefunk.duckdns.org
+      resources: ['^/(opds|kobo)(/|\?|$)']
+      policy: bypass
+
+    # Every user in users.yml. To open another app to everyone, add its name here.
+    - domain:
+        - filebrowserquantum.funkybeefunk.duckdns.org
+      policy: one_factor
+
+    # admins: every other protected app
+    - domain: "*.funkybeefunk.duckdns.org"
+      subject: "group:admins"
+      policy: one_factor

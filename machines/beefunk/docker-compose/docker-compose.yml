@@ -99,8 +99,48 @@ services:
       - "traefik.http.routers.traefik-dashboard.entrypoints=websecure"
       - "traefik.http.routers.traefik-dashboard.service=api@internal"
       - "traefik.http.routers.traefik-dashboard.tls.certresolver=duckdns"
+      - "traefik.http.routers.traefik-dashboard.middlewares=authelia@docker"
       - "traefik.http.routers.traefik-dashboard.tls.domains[0].main=${DUCKDNS_DOMAIN}.duckdns.org"
       - "traefik.http.routers.traefik-dashboard.tls.domains[0].sans=*.${DUCKDNS_DOMAIN}.duckdns.org"
+
+  # Login page for the routers that use the authelia@docker middleware.
+  # Needs some setup BEFORE the first start: docs/authelia.md
+  # While it is down, the apps behind it are unreachable through traefik.
+  authelia:
+    image: authelia/authelia:4.39
+    container_name: authelia
+    user: "$PUID_USER:$PGID_USER"
+    environment:
+      TZ: $TZ
+      AUTHELIA_SESSION_SECRET_FILE: /run/secrets/authelia_session
+      AUTHELIA_STORAGE_ENCRYPTION_KEY_FILE: /run/secrets/authelia_storage
+    volumes:
+      - ./authelia:/config:ro # the whole folder, so edits to users.yml are seen without a restart
+      - type: bind
+        source: $DOCKER_CONFIG_PATH/authelia
+        target: /data
+        bind:
+          create_host_path: false # docker would create it as root, and authelia could not write to it
+    secrets:
+      - authelia_session
+      - authelia_storage
+    healthcheck:
+      # traefik ignores a container until it is healthy; check often at start so a restart is short
+      start_interval: 2s
+      start_period: 60s
+    networks:
+      - proxy
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.authelia.entrypoints=websecure"
+      - "traefik.http.routers.authelia.tls=true"
+      - "traefik.http.services.authelia.loadbalancer.server.port=9091"
+      # To protect an app, add to its labels: traefik.http.routers.<app>.middlewares=authelia@docker
+      - "traefik.http.middlewares.authelia.forwardauth.address=http://authelia:9091/api/authz/forward-auth"
+      - "traefik.http.middlewares.authelia.forwardauth.trustForwardHeader=true"
+      - "traefik.http.middlewares.authelia.forwardauth.maxResponseBodySize=8192"
+      - "traefik.http.middlewares.authelia.forwardauth.authResponseHeaders=Remote-User,Remote-Groups,Remote-Email,Remote-Name"
 
   pihole:
     container_name: pihole
@@ -159,6 +199,7 @@ services:
       # - "traefik.http.routers.pihole.rule=Host(`pihole.${SERVER_DOMAIN}.lan`) || Host(`pihole.${SERVER_DOMAIN}.home`) || Host(`pihole.${SERVER_DOMAIN}.local`) || Host(`pihole.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.pihole.entrypoints=websecure"
       - "traefik.http.routers.pihole.tls=true"
+      - "traefik.http.routers.pihole.middlewares=authelia@docker"
       - "traefik.http.services.pihole.loadbalancer.server.port=80" # <--- internal port
     depends_on:
       - traefik
@@ -209,6 +250,7 @@ services:
       traefik.docker.network: frontend
       traefik.http.routers.wg-easy.entrypoints: websecure
       traefik.http.routers.wg-easy.tls: 'true'
+      traefik.http.routers.wg-easy.middlewares: authelia@docker
       traefik.http.services.wg-easy.loadbalancer.server.port: '51821'
 
 
@@ -294,6 +336,12 @@ services:
       - "traefik.http.routers.dashy.rule=Host(`home.${SERVER_DOMAIN}.lan`) || Host(`home.${SERVER_DOMAIN}.home`) || Host(`home.${SERVER_DOMAIN}.local`) || Host(`home.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.dashy.entrypoints=websecure"
       - "traefik.http.routers.dashy.tls=true"
+      # The page is open to everyone, but not the addresses that change its config or that fetch any
+      # url from inside the docker network: those would be a way around authelia.
+      - "traefik.http.routers.dashy-tools.rule=(Host(`home.${SERVER_DOMAIN}.lan`) || Host(`home.${SERVER_DOMAIN}.home`) || Host(`home.${SERVER_DOMAIN}.local`) || Host(`home.${DUCKDNS_DOMAIN}.duckdns.org`)) && PathRegexp(`(?i)^/(cors-proxy|config-manager|system-info|api)(/|$$)`)"
+      - "traefik.http.routers.dashy-tools.entrypoints=websecure"
+      - "traefik.http.routers.dashy-tools.tls=true"
+      - "traefik.http.routers.dashy-tools.middlewares=authelia@docker"
       - "traefik.http.services.dashy.loadbalancer.server.port=8080"
     depends_on:
       - pihole
@@ -307,7 +355,7 @@ services:
     read_only: true
     privileged: false
     environment:
-      - GLANCES_OPT=-C /glances/conf/glances.conf -w --enable-mcp --enable-plugin smart
+      - GLANCES_OPT=-C /glances/conf/glances.conf -w -B 0.0.0.0 --enable-mcp --enable-plugin smart
       - PUID=$PUID_USER
       - PGID=$PGID_USER
       - TZ=${TZ}
@@ -326,6 +374,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.glances.entrypoints=websecure"
       - "traefik.http.routers.glances.tls=true"
+      - "traefik.http.routers.glances.middlewares=authelia@docker"
       - "traefik.http.services.glances.loadbalancer.server.port=61208"
     depends_on:
       - pihole
@@ -611,6 +660,7 @@ services:
       # - "traefik.http.routers.firefox.rule=Host(`firefox.${SERVER_DOMAIN}.lan`) || Host(`firefox.${SERVER_DOMAIN}.home`) || Host(`firefox.${SERVER_DOMAIN}.local`) || Host(`firefox.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.firefox.entrypoints=websecure"
       - "traefik.http.routers.firefox.tls=true"
+      - "traefik.http.routers.firefox.middlewares=authelia@docker"
       - "traefik.http.services.firefox.loadbalancer.server.port=3000"
 
   telegram:
@@ -642,6 +692,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.telegram.entrypoints=websecure"
       - "traefik.http.routers.telegram.tls=true"
+      - "traefik.http.routers.telegram.middlewares=authelia@docker"
       - "traefik.http.services.telegram.loadbalancer.server.port=3000"
 
   # Forward a Telegram message to the bot and its file is saved next to the
@@ -711,6 +762,7 @@ services:
       traefik.enable: 'true'
       traefik.http.routers.phpmyadmin.entrypoints: websecure
       traefik.http.routers.phpmyadmin.tls: 'true'
+      traefik.http.routers.phpmyadmin.middlewares: authelia@docker
       traefik.http.services.phpmyadmin.loadbalancer.server.port: '80'
 
   adminer:
@@ -728,6 +780,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.adminer.entrypoints=websecure"
       - "traefik.http.routers.adminer.tls=true"
+      - "traefik.http.routers.adminer.middlewares=authelia@docker"
       - "traefik.http.services.adminer.loadbalancer.server.port=8080"
       - "com.centurylinklabs.watchtower.enable=true"
 
@@ -771,6 +824,7 @@ services:
       # - "traefik.http.routers.pyload.rule=Host(`pyload.${SERVER_DOMAIN}.lan`) || Host(`pyload.${SERVER_DOMAIN}.home`) || Host(`pyload.${SERVER_DOMAIN}.local`) || Host(`pyload.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.pyload.entrypoints=websecure"
       - "traefik.http.routers.pyload.tls=true"
+      - "traefik.http.routers.pyload.middlewares=authelia@docker"
       - "traefik.http.services.pyload.loadbalancer.server.port=8000"
       - "com.centurylinklabs.watchtower.enable=true"
     restart: unless-stopped
@@ -808,6 +862,7 @@ services:
       # - "traefik.http.routers.unmanic.rule=Host(`unmanic.${SERVER_DOMAIN}.lan`) || Host(`unmanic.${SERVER_DOMAIN}.home`) || Host(`unmanic.${SERVER_DOMAIN}.local`) || Host(`unmanic.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.unmanic.entrypoints=websecure"
       - "traefik.http.routers.unmanic.tls=true"
+      - "traefik.http.routers.unmanic.middlewares=authelia@docker"
       - "traefik.http.services.unmanic.loadbalancer.server.port=8888"
       - "com.centurylinklabs.watchtower.enable=true"
   jellyfin:
@@ -1013,6 +1068,7 @@ services:
       # - "traefik.http.routers.mealie.rule=Host(`mealie.${SERVER_DOMAIN}.lan`) || Host(`mealie.${SERVER_DOMAIN}.home`) || Host(`mealie.${SERVER_DOMAIN}.local`) || Host(`mealie.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.mealie.entrypoints=websecure"
       - "traefik.http.routers.mealie.tls=true"
+      - "traefik.http.routers.mealie.middlewares=authelia@docker"
       - "traefik.http.services.mealie.loadbalancer.server.port=9000"
     deploy:
       resources:
@@ -1026,7 +1082,7 @@ services:
       PUID: 1000
       PGID: 1000
       TZ: $TZ
-      BASE_URL: "http://mealie.${SERVER_DOMAIN}.lan" # https://mealie.f.com
+      BASE_URL: "https://mealie.${DUCKDNS_DOMAIN}.duckdns.org"
 
   audiobookshelf:
     container_name: audiobookshelf
@@ -1085,6 +1141,7 @@ services:
       # - "traefik.http.routers.calibre.rule=Host(`calibre.${SERVER_DOMAIN}.lan`) || Host(`calibre.${SERVER_DOMAIN}.home`) || Host(`calibre.${SERVER_DOMAIN}.local`) || Host(`calibre.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.calibre.entrypoints=websecure"
       - "traefik.http.routers.calibre.tls=true"
+      - "traefik.http.routers.calibre.middlewares=authelia@docker"
       - "traefik.http.services.calibre.loadbalancer.server.port=8080"
       - "com.centurylinklabs.watchtower.enable=true"
   ######################################
@@ -1118,6 +1175,7 @@ services:
       # - "traefik.http.routers.calibre-web.rule=Host(`calibre-web.${SERVER_DOMAIN}.lan`) || Host(`calibre-web.${SERVER_DOMAIN}.home`) || Host(`calibre-web.${SERVER_DOMAIN}.local`) || Host(`calibre-web.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.calibre-web.entrypoints=websecure"
       - "traefik.http.routers.calibre-web.tls=true"
+      - "traefik.http.routers.calibre-web.middlewares=authelia@docker"
       - "traefik.http.services.calibre-web.loadbalancer.server.port=8083"
       - "com.centurylinklabs.watchtower.enable=true"
 
@@ -1146,6 +1204,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.cwa.entrypoints=websecure"
       - "traefik.http.routers.cwa.tls=true"
+      - "traefik.http.routers.cwa.middlewares=authelia@docker"
       - "traefik.http.services.cwa.loadbalancer.server.port=8083"
       - "com.centurylinklabs.watchtower.enable=true"
 
@@ -1167,6 +1226,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.shelfmark.entrypoints=websecure"
       - "traefik.http.routers.shelfmark.tls=true"
+      - "traefik.http.routers.shelfmark.middlewares=authelia@docker"
       - "traefik.http.services.shelfmark.loadbalancer.server.port=8084"
       - "com.centurylinklabs.watchtower.enable=true"
   #
@@ -1219,6 +1279,7 @@ services:
       # - "traefik.http.routers.portainer.rule=Host(`portainer.${SERVER_DOMAIN}.lan`) || Host(`portainer.${SERVER_DOMAIN}.home`) || Host(`portainer.${SERVER_DOMAIN}.local`) || Host(`portainer.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.portainer.entrypoints=websecure"
       - "traefik.http.routers.portainer.tls=true"
+      - "traefik.http.routers.portainer.middlewares=authelia@docker"
       - "traefik.http.services.portainer.loadbalancer.server.port=9000"
       - "com.centurylinklabs.watchtower.enable=true"
   ###############
@@ -1311,6 +1372,7 @@ services:
       # - traefik.http.routers.bdnex.rule=Host(`bdnex.example.org`)
       - traefik.http.routers.bdnex.entrypoints=websecure
       - traefik.http.routers.bdnex.tls=true
+      - traefik.http.routers.bdnex.middlewares=authelia@docker
       - traefik.http.services.bdnex.loadbalancer.server.port=8765
 
   fretshelf:
@@ -1351,6 +1413,7 @@ services:
       - traefik.enable=true
       - traefik.http.routers.fretshelf.entrypoints=websecure
       - traefik.http.routers.fretshelf.tls=true
+      - traefik.http.routers.fretshelf.middlewares=authelia@docker
       - traefik.http.services.fretshelf.loadbalancer.server.port=8085
 
   rsync-server:
@@ -1542,6 +1605,7 @@ services:
       # - "traefik.http.routers.filebrowserquantum.rule=Host(`filebrowserquantum.${SERVER_DOMAIN}.lan`) || Host(`filebrowserquantum.${SERVER_DOMAIN}.home`) || Host(`filebrowserquantum.${SERVER_DOMAIN}.local`) || Host(`filebrowserquantum.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.filebrowserquantum.entrypoints=websecure"
       - "traefik.http.routers.filebrowserquantum.tls=true"
+      - "traefik.http.routers.filebrowserquantum.middlewares=authelia@docker"
       - "traefik.http.services.filebrowserquantum.loadbalancer.server.port=80"
       - "com.centurylinklabs.watchtower.enable=true"
 
@@ -1596,6 +1660,7 @@ services:
       # - "traefik.http.routers.peanut.rule=Host(`peanut.${SERVER_DOMAIN}.lan`) || Host(`peanut.${SERVER_DOMAIN}.home`) || Host(`peanut.${SERVER_DOMAIN}.local`) || Host(`peanut.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.peanut.entrypoints=websecure"
       - "traefik.http.routers.peanut.tls=true"
+      - "traefik.http.routers.peanut.middlewares=authelia@docker"
       - "traefik.http.services.peanut.loadbalancer.server.port=8080"
   aerofoil:
     container_name: aerofoil
@@ -1670,6 +1735,7 @@ services:
       # - "traefik.http.routers.syncthing.rule=Host(`syncthing.${SERVER_DOMAIN}.lan`) || Host(`syncthing.${SERVER_DOMAIN}.home`) || Host(`syncthing.${SERVER_DOMAIN}.local`) || Host(`syncthing.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.syncthing.entrypoints=websecure"
       - "traefik.http.routers.syncthing.tls=true"
+      - "traefik.http.routers.syncthing.middlewares=authelia@docker"
       - "traefik.http.services.syncthing.loadbalancer.server.port=8384"
 
   scrutiny:
@@ -1701,6 +1767,7 @@ services:
       - "traefik.enable=true"
       - "traefik.http.routers.scrutiny.entrypoints=websecure"
       - "traefik.http.routers.scrutiny.tls=true"
+      - "traefik.http.routers.scrutiny.middlewares=authelia@docker"
       - "traefik.http.services.scrutiny.loadbalancer.server.port=8080"
       - "com.centurylinklabs.watchtower.enable=true"
 
@@ -1855,6 +1922,7 @@ services:
       # - "traefik.http.routers.digikam.rule=Host(`digikam.${SERVER_DOMAIN}.lan`) || Host(`digikam.${SERVER_DOMAIN}.home`) || Host(`digikam.${SERVER_DOMAIN}.local`) || Host(`digikam.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.digikam.entrypoints=websecure"
       - "traefik.http.routers.digikam.tls=true"
+      - "traefik.http.routers.digikam.middlewares=authelia@docker"
       # - "traefik.http.routers.digikam.middlewares=digikam-ws"
 
       # - "traefik.http.services.digikam.loadbalancer.server.port=3000"
@@ -1914,6 +1982,7 @@ services:
       # - "traefik.http.routers.darktable.rule=Host(`darktable.${SERVER_DOMAIN}.lan`) || Host(`darktable.${SERVER_DOMAIN}.home`) || Host(`darktable.${SERVER_DOMAIN}.local`) || Host(`darktable.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.darktable.entrypoints=websecure"
       - "traefik.http.routers.darktable.tls=true"
+      - "traefik.http.routers.darktable.middlewares=authelia@docker"
       - "traefik.http.services.darktable.loadbalancer.server.port=3000"
       # - "traefik.http.services.darktable.loadbalancer.server.scheme=https"
       # - "traefik.http.services.darktable.loadbalancer.serverstransport=darktable-tls@file"
@@ -2040,6 +2109,7 @@ services:
       traefik.http.routers.amule.rule: Host(`amule.${SERVER_DOMAIN}.lan`) || Host(`amule.${SERVER_DOMAIN}.home`) || Host(`amule.${SERVER_DOMAIN}.local`) || Host(`amule.${DUCKDNS_DOMAIN}.duckdns.org`)
       traefik.http.routers.amule.entrypoints: websecure
       traefik.http.routers.amule.tls: 'true'
+      traefik.http.routers.amule.middlewares: authelia@docker
       traefik.http.routers.amule.service: amule
       traefik.http.services.amule.loadbalancer.server.port: '4711'
 
@@ -2143,6 +2213,7 @@ services:
       # - "traefik.http.routers.prowlarr.rule=Host(`prowlarr.${SERVER_DOMAIN}.lan`) || Host(`prowlarr.${SERVER_DOMAIN}.home`) || Host(`prowlarr.${SERVER_DOMAIN}.local`) || Host(`prowlarr.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.prowlarr.entrypoints=websecure"
       - "traefik.http.routers.prowlarr.tls=true"
+      - "traefik.http.routers.prowlarr.middlewares=authelia@docker"
       - "traefik.http.services.prowlarr.loadbalancer.server.port=9696"
       - "com.centurylinklabs.watchtower.enable=true"
 
@@ -2272,6 +2343,10 @@ configs:
 secrets:
   samba_password:
     environment: SAMBA_PASSWORD
+  authelia_session:
+    environment: AUTHELIA_SESSION_SECRET
+  authelia_storage:
+    environment: AUTHELIA_STORAGE_KEY
 volumes:
   # netdatalib:
   # netdatacache:

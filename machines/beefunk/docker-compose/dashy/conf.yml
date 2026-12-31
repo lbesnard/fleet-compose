@@ -409,12 +409,15 @@ sections:
   - name: monitoring
     widgets:
     - type: gl-disk-space
+      useProxy: true # asks glances directly; only works when logged in to authelia
       options:
-        hostname: https://glances.funkybeefunk.duckdns.org
+        hostname: http://glances:61208
     - type: gl-current-cpu
+      useProxy: true # asks glances directly; only works when logged in to authelia
       options:
-        hostname: https://glances.funkybeefunk.duckdns.org
+        hostname: http://glances:61208
     - type: gl-network-interfaces
+      useProxy: true # asks glances directly; only works when logged in to authelia
       options:
-        hostname: https://glances.funkybeefunk.duckdns.org
+        hostname: http://glances:61208
 
