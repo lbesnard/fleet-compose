@@ -98,6 +98,7 @@ Keep `AUTHELIA_STORAGE_KEY`: without it the registered devices cannot be read an
 | flaresolverr, flaresolverr-fr | no web page, only called by other apps |
 | grafana | its compose file is encrypted, so its label has to be added by hand |
 | memos | not routed by traefik |
+| dashy (`home`) | open to everyone, but its config editor and its proxy (`/cors-proxy`, used by the Glances widgets) need an admin login |
 
 calibre-web and cwa are protected, except `/opds` and `/kobo` (e-readers), which they check themselves.
 

@@ -409,15 +409,15 @@ sections:
   - name: monitoring
     widgets:
     - type: gl-disk-space
-      useProxy: true # dashy asks glances directly: the public name is behind authelia
+      useProxy: true # asks glances directly; only works when logged in to authelia
       options:
         hostname: http://glances:61208
     - type: gl-current-cpu
-      useProxy: true # dashy asks glances directly: the public name is behind authelia
+      useProxy: true # asks glances directly; only works when logged in to authelia
       options:
         hostname: http://glances:61208
     - type: gl-network-interfaces
-      useProxy: true # dashy asks glances directly: the public name is behind authelia
+      useProxy: true # asks glances directly; only works when logged in to authelia
       options:
         hostname: http://glances:61208
 

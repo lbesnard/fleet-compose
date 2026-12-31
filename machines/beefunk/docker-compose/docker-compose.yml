@@ -336,7 +336,12 @@ services:
       - "traefik.http.routers.dashy.rule=Host(`home.${SERVER_DOMAIN}.lan`) || Host(`home.${SERVER_DOMAIN}.home`) || Host(`home.${SERVER_DOMAIN}.local`) || Host(`home.${DUCKDNS_DOMAIN}.duckdns.org`)"
       - "traefik.http.routers.dashy.entrypoints=websecure"
       - "traefik.http.routers.dashy.tls=true"
-      - "traefik.http.routers.dashy.middlewares=authelia@docker"
+      # The page is open to everyone, but not the addresses that change its config or that fetch any
+      # url from inside the docker network: those would be a way around authelia.
+      - "traefik.http.routers.dashy-tools.rule=(Host(`home.${SERVER_DOMAIN}.lan`) || Host(`home.${SERVER_DOMAIN}.home`) || Host(`home.${SERVER_DOMAIN}.local`) || Host(`home.${DUCKDNS_DOMAIN}.duckdns.org`)) && PathRegexp(`(?i)^/(cors-proxy|config-manager|system-info|api)(/|$$)`)"
+      - "traefik.http.routers.dashy-tools.entrypoints=websecure"
+      - "traefik.http.routers.dashy-tools.tls=true"
+      - "traefik.http.routers.dashy-tools.middlewares=authelia@docker"
       - "traefik.http.services.dashy.loadbalancer.server.port=8080"
     depends_on:
       - pihole
